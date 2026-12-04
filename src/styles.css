@@ -251,17 +251,16 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .category-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:16px; }
 .category-banner-section { padding-top:8px; }
 .category-banner-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-.category-banner { position:relative; display:block; aspect-ratio:2.4; overflow:hidden; border-radius:6px; background:var(--ink); }
-.category-banner-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; opacity:0; transition:opacity .7s ease; }
-.category-banner-image.is-active { opacity:1; }
-.category-banner:hover .category-banner-image.is-active { transform:scale(1.02); transition:opacity .7s ease, transform .5s ease; }
+.category-banner { position:relative; display:block; aspect-ratio:8/3; overflow:hidden; border-radius:6px; background:var(--ink); }
+.category-banner-image { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:contain; object-position:center; opacity:0; pointer-events:none; transition:opacity .7s ease; }
+.category-banner-image.is-active { z-index:1; opacity:1; }
+.category-banner-hit { position:absolute; inset:0; z-index:2; }
 @media(max-width:900px) {
   .category-banner-grid { gap:10px; }
-  .category-banner { aspect-ratio:2.1; border-radius:4px; }
+  .category-banner { border-radius:4px; }
 }
 @media(max-width:560px) {
   .category-banner-grid { grid-template-columns:1fr; }
-  .category-banner { aspect-ratio:2.35; }
 }
 .category-tile { display:flex; flex-direction:column; align-items:center; gap:10px; padding:17px 12px; background:var(--muted); border:1px solid var(--border); border-radius:4px; transition:transform .2s,border-color .2s; }
 .category-tile:hover { transform:translateY(-4px); border-color:var(--primary); }

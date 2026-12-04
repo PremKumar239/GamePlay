@@ -2,8 +2,6 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction, type FormEvent } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, CreditCard, Gamepad2, Headphones, Heart, MapPin, Menu, MessageCircle, Minus, Phone, Plus, Search, ShieldCheck, ShoppingBag, ShoppingCart, Star, Trash2, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import gamesBanner from '@/assets/games-banner.jpg';
-import accessoriesBanner from '@/assets/accessories-banner.jpg';
 import homeBannerFc27 from '@/assets/home-banner-fc27.webp';
 import homeBannerAce from '@/assets/home-banner-ace.webp';
 import homeBannerWolverine from '@/assets/home-banner-wolverine.webp';
@@ -56,6 +54,12 @@ export function Storefront({ page = 'home', initialCategory = 'All', initialSub 
   const askStore = (text: string) => whatsappTo(facts.whatsappNumber, text);
   useEffect(() => { setCategory(initialCategory); setSubcategory(initialSub); setQuery(initialQuery); setDeals(initialDeals); }, [initialCategory, initialSub, initialQuery, initialDeals]);
   useEffect(() => {
+    if (page !== 'shop' || window.location.hash !== '#products') return;
+    const target = document.getElementById('products');
+    if (!target) return;
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth' }));
+  }, [page, initialCategory, initialSub]);
+  useEffect(() => {
     let cancel = false;
     loadProductsFromDatabase().then(rows => { if (!cancel && rows) setListed(rows); });
     loadCatalogFromDatabase().then(rows => { if (!cancel) setGroups(mergeCatalog(rows)); });
@@ -81,7 +85,7 @@ export function Storefront({ page = 'home', initialCategory = 'All', initialSub 
     <header className="store-container main-header"><Brand /><form className="search-form" onSubmit={searchSubmit}><input aria-label="Search products" placeholder="Search for consoles, games, accessories..." value={query} onChange={e => setQuery(e.target.value)} /><Button type="submit" variant="shop" size="icon" aria-label="Submit search"><Search /></Button></form><div className="header-actions"><Button variant="ghost" className="header-action px-1" title="Wishlist" onClick={() => { setWishOnly(!wishOnly); if (page !== 'home' && page !== 'shop') navigate({ to: '/shop', search: shopSearch() }); else document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' }); }}><span className="cart-icon"><Heart size={23} className={wishOnly ? 'text-success' : ''} />{favorites.length > 0 && <span className="count-badge">{favorites.length}</span>}</span><span className="header-action-text text-xs">Wishlist</span></Button><Button variant="ghost" className={`header-action cart-action px-1${page === 'cart' ? ' text-primary' : ''}`} asChild><Link to="/cart" aria-label={`Open shopping cart, ${count} items`}><span className="cart-icon" data-cart-target><ShoppingCart size={23} />{count > 0 && <span className="count-badge">{count}</span>}</span><span className="header-action-text text-left"><span className="block text-[10px] text-muted-foreground">Shopping cart</span><strong className="text-xs">{money(listedTotal)}</strong></span></Link></Button></div></header>
     <nav className="store-nav"><div className="store-container nav-inner"><Link className={`nav-link${page === 'home' ? ' is-active' : ''}`} to="/">Home</Link><Link className={`nav-link${page === 'shop' ? ' is-active' : ''}`} to="/shop" search={shopSearch()}>Products</Link><div className="nav-categories"><Button variant="ghost" className={`category-menu rounded-none px-0 hover:bg-transparent hover:text-primary${page === 'categories' ? ' text-primary' : ''}`} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu /> Categories <ChevronDown className="ml-2" /></Button></div><Link className={`nav-link${page === 'about' ? ' is-active' : ''}`} to="/about">About Us</Link><Link className={`nav-link${page === 'contact' ? ' is-active' : ''}`} to="/contact">Contact Us</Link><div className="nav-extra ml-auto flex shrink-0 items-center gap-3 text-[11px]"><a className="nav-extra-link" href={phoneLink(facts.phone)}><Headphones size={16} /> {facts.phone}</a><a className="nav-whatsapp" href={askStore('Hi GAME PLAY! I would like to ask about your products.')} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={16} /> WhatsApp</a></div></div>{menuOpen && <><button type="button" className="mega-backdrop" aria-label="Close categories" onClick={() => setMenuOpen(false)} /><div className="mega-menu">{groups.map(group => <div className={`mega-group${openGroup === group.name ? ' is-open' : ''}`} key={group.name}><div className="mega-head"><Link to="/shop" search={shopSearch(group.name)} onClick={() => setMenuOpen(false)}>{group.name}</Link>{group.subcategories.length > 0 && <button type="button" className="mega-toggle" aria-expanded={openGroup === group.name} onClick={() => setOpenGroup(openGroup === group.name ? null : group.name)}><ChevronDown size={16} /></button>}</div><div className="mega-subs">{group.subcategories.map(sub => <Link key={sub} to="/shop" search={shopSearch(group.name, sub)} onClick={() => setMenuOpen(false)}>{sub}</Link>)}</div></div>)}<Link className="mega-all" to="/categories" onClick={() => setMenuOpen(false)}>View all categories</Link></div></>}</nav>
     <main>
-      {page === 'home' && <><div className="store-container home-top"><Hero /><Benefits /><section className="section scroll-reveal"><SectionHeading title="Shop by Category" link="Explore all categories" to="/categories" /><div className="category-grid">{groups.map(c => <Link key={c.name} to="/shop" search={shopSearch(c.name)} className="category-tile">{c.image ? <img src={c.image} alt="" width={180} height={100} loading="lazy" /> : <span className="catalog-mark">{c.name.slice(0, 1)}</span>}<strong>{c.name}</strong><span>{c.label}</span></Link>)}</div></section><CategoryBannerGrid /><div className="promo-grid scroll-reveal"><Promo image={gamesBanner} eyebrow="A NEW WORLD AWAITS" title={<>Epic games.<br />Endless adventures.</>} category="Games" /><Promo image={accessoriesBanner} eyebrow="GEAR UP. GAME ON." title={<>Your setup.<br />Only better.</>} category="All" /></div></div><HomeShowcases products={listed} /><GiftCards ask={askStore} /><WhatsHot products={listed} /></>}
+      {page === 'home' && <><div className="store-container home-top"><Hero /><Benefits /><section className="section scroll-reveal"><SectionHeading title="Shop by Category" link="Explore all categories" to="/categories" /><div className="category-grid">{groups.map(c => <Link key={c.name} to="/shop" search={shopSearch(c.name)} className="category-tile">{c.image ? <img src={c.image} alt="" width={180} height={100} loading="lazy" /> : <span className="catalog-mark">{c.name.slice(0, 1)}</span>}<strong>{c.name}</strong><span>{c.label}</span></Link>)}</div></section><CategoryBannerGrid /></div><HomeShowcases products={listed} /><GiftCards ask={askStore} /><WhatsHot products={listed} /></>}
       {page === 'shop' && category === 'Gift Cards' && <GiftCards subcategory={subcategory} ask={askStore} flush />}{(page === 'home' || page === 'shop') && <section id="products" className="section store-container scroll-reveal">{page === 'shop' && <Breadcrumb category={category} subcategory={subcategory} />}<div className="section-heading"><h2>{wishOnly ? 'Your Wishlist' : page === 'shop' ? deals ? 'Special Offers' : category === 'All' ? 'Products' : subcategory ? `${category} ${subcategory}` : category : 'Featured Products'}</h2><div className="catalog-tools"><Button variant={category === 'All' && !subcategory ? 'dark' : 'ghost'} size="sm" onClick={() => { if (page === 'shop') { navigate({ to: '/shop', search: shopSearch('All', '', query, deals) }); return; } setCategory('All'); setSubcategory(''); }}>All Products</Button>{groups.map(group => <Button key={group.name} variant={category === group.name ? 'dark' : 'ghost'} size="sm" onClick={() => { if (page === 'shop' || group.name === 'Gift Cards') { navigate({ to: '/shop', search: shopSearch(group.name, '', query, deals) }); return; } setCategory(group.name); setSubcategory(''); }}>{group.name}</Button>)}</div></div>{activeGroup && activeGroup.subcategories.length > 0 && <div className="catalog-tools sub-tools">{activeGroup.subcategories.map(sub => <Button key={sub} variant={subcategory === sub ? 'dark' : 'ghost'} size="sm" onClick={() => { const next = subcategory === sub ? '' : sub; if (page === 'shop') { navigate({ to: '/shop', search: shopSearch(category, next, query, deals) }); return; } setSubcategory(next); }}>{sub}</Button>)}</div>}{page === 'shop' && <div className="mb-5 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{visible.length} products</span><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={deals} onChange={e => navigate({ to: '/shop', search: shopSearch(category, subcategory, query, e.target.checked) })} /> Special offers only</label></div>}{wishOnly && <Button size="sm" variant="outline" className="mb-4" onClick={() => setWishOnly(false)}>Show all products <X /></Button>}{gridItems.length ? <div className="product-grid">{gridItems.map(p => <ProductCard key={p.id} product={p} saved={favorites.includes(p.id)} onFavorite={() => toggleFavorite(p.id)} onAdd={() => add(p.id)} />)}</div> : category === 'Gift Cards' ? <GiftSkus brand={subcategory} ask={askStore} /> : <div className="py-16 text-center text-muted-foreground"><Search className="mx-auto mb-4" /><h3 className="font-bold">No products in {subcategory ? `${category} ${subcategory}` : category === 'All' ? 'this view' : category} yet</h3><p className="mx-auto mt-2 max-w-md text-xs">Ask the store what is available, or browse the rest of the catalog.</p><Button variant="link" onClick={() => { setWishOnly(false); if (page === 'shop') { navigate({ to: '/shop', search: shopSearch() }); return; } setQuery(''); setCategory('All'); setSubcategory(''); setDeals(false); }}>Browse all products</Button></div>}<p className="mt-5 text-[10px] text-muted-foreground">Sample catalog & indicative prices. Contact the store to confirm current stock, specifications and pricing.</p>{page === 'home' && <div className="mt-6 text-center"><Button variant="outline" asChild><Link to="/shop" search={shopSearch()}>View All Products <ArrowRight /></Link></Button></div>}</section>}
       {page === 'cart' && <CartPage listed={listed} cart={cart} setCart={setCart} total={listedTotal} ask={askStore} />}
       {page === 'product' && <ProductDetail product={detail} saved={detail ? favorites.includes(detail.id) : false} onFavorite={() => detail && toggleFavorite(detail.id)} onAdd={() => detail && add(detail.id)} ask={askStore} />}
@@ -366,11 +370,19 @@ const categoryBannerSlots: readonly (readonly BannerSlide[])[] = [
   ],
 ];
 function CategoryBannerGrid() {
+  const navigate = useNavigate();
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setTick(current => current + 1), 3000);
     return () => window.clearInterval(id);
   }, []);
+  const openBannerShop = (slide: BannerSlide) => {
+    navigate({
+      to: '/shop',
+      hash: 'products',
+      search: shopSearch(slide.category, slide.sub ?? ''),
+    });
+  };
   return (
     <section className="section category-banner-section scroll-reveal" aria-label="Featured categories">
       <div className="category-banner-grid">
@@ -378,13 +390,7 @@ function CategoryBannerGrid() {
           const index = tick % slides.length;
           const current = slides[index]!;
           return (
-            <Link
-              key={slot}
-              to="/shop"
-              search={shopSearch(current.category, current.sub ?? '')}
-              className="category-banner"
-              aria-label={current.alt}
-            >
+            <div key={slot} className="category-banner">
               {slides.map((slide, slideIndex) => (
                 <img
                   key={slide.image}
@@ -397,7 +403,18 @@ function CategoryBannerGrid() {
                   loading={slot < 2 && slideIndex === 0 ? 'eager' : 'lazy'}
                 />
               ))}
-            </Link>
+              <Link
+                className="category-banner-hit"
+                to="/shop"
+                hash="products"
+                search={shopSearch(current.category, current.sub ?? '')}
+                aria-label={current.alt}
+                onClick={event => {
+                  event.preventDefault();
+                  openBannerShop(current);
+                }}
+              />
+            </div>
           );
         })}
       </div>
@@ -405,7 +422,6 @@ function CategoryBannerGrid() {
   );
 }
 function Benefits() { return <div className="benefits">{[{icon:ShieldCheck,title:'Shop with Confidence',copy:'Quality gaming essentials'},{icon:Gamepad2,title:'Everything Gaming',copy:'Consoles, games & accessories'},{icon:Headphones,title:'Expert Advice',copy:'Real gamers. Real support.'},{icon:MapPin,title:'Visit Our Store',copy:'Bahria Town, Lahore'}].map(b=><div className="benefit" key={b.title}><b.icon /><div><strong>{b.title}</strong><span>{b.copy}</span></div></div>)}</div>; }
-function Promo({image,eyebrow,title,category}:{image:string;eyebrow:string;title:React.ReactNode;category:string}) { return <section className="promo-banner"><img src={image} className="banner-image" alt={category==='Games'?'Samurai adventure gaming artwork':'Gaming headset, mouse and keyboard'} width={1152} height={576} loading="lazy" /><div className="promo-copy"><span className="eyebrow text-[9px]">{eyebrow}</span><h2>{title}</h2><Button asChild variant="banner" size="sm"><Link to="/shop" search={shopSearch(category)}>Shop Now <ArrowRight /></Link></Button></div></section>; }
 function ProductCard({product:p,saved,onFavorite,onAdd}:{product:Product;saved:boolean;onFavorite:()=>void;onAdd:()=>void}) {
   const imageRef = useRef<HTMLImageElement>(null);
   return <article className="product-card">{p.badge && <span className="product-badge">{p.badge}</span>}<Button variant="ghost" size="icon" className={`product-heart${saved ? ' is-saved' : ''}`} aria-label={`${saved?'Remove':'Save'} ${p.name} ${saved?'from':'to'} wishlist`} onClick={onFavorite}><Heart className="product-heart-icon" fill={saved ? 'currentColor' : 'none'} /></Button><Link to="/product/$productId" params={{ productId: String(p.id) }} className="block" aria-label={`View ${p.name}`}><img ref={imageRef} className="product-picture" src={p.image} alt={p.name} width={240} height={180} loading="lazy" /></Link><div className="mt-3"><p className="product-category">{p.group ? `${p.group}${p.subcategory ? ` / ${p.subcategory}` : ''}` : p.category}</p><h3><Link to="/product/$productId" params={{ productId: String(p.id) }} className="text-xs font-bold hover:text-success">{p.name}</Link></h3><div className="price-line"><span className="price">{money(p.price)}</span>{p.oldPrice && <span className="old-price">{money(p.oldPrice)}</span>}</div><Button variant="outline" size="sm" className="w-full" onClick={() => { if (imageRef.current) flyToCart(imageRef.current); onAdd(); }}><Plus size={13} /> Add to Cart</Button></div></article>;

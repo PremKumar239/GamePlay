@@ -59,7 +59,7 @@ export const products: Product[] = [
 export type CatalogGroup = { name: string; label: string; image?: string; subcategories: string[] };
 export const catalog: CatalogGroup[] = [
   { name: 'PlayStation', label: 'Games, controllers, consoles and accessories', image: playstationCategory, subcategories: ['Games', 'Controllers', 'Consoles', 'Accessories'] },
-  { name: 'Xbox', label: 'Controllers, consoles and accessories', image: xboxCategory, subcategories: ['Controllers', 'Consoles', 'Accessories'] },
+  { name: 'Xbox', label: 'Games, controllers, consoles and accessories', image: xboxCategory, subcategories: ['Games', 'Controllers', 'Consoles', 'Accessories'] },
   { name: 'Meta', label: 'Consoles and accessories', image: metaCategory, subcategories: ['Consoles', 'Accessories'] },
   { name: 'Nintendo', label: 'Games, controllers, consoles and accessories', image: handheldImage, subcategories: ['Games', 'Controllers', 'Consoles', 'Accessories'] },
   { name: 'Mobiles', label: 'Apple, Samsung, Mi, Vivo, OPPO and accessories', image: mobilesCategory, subcategories: ['Apple', 'Samsung', 'Mi', 'Vivo', 'OPPO', 'Accessories'] },

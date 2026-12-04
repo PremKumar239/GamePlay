@@ -440,9 +440,11 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .cart-form input { min-height:38px; }
 .cart-pay { margin:4px 0; }
 .cart-pay legend { margin-bottom:6px; }
-.cart-pay-option { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 10px; border:1px solid var(--border); border-radius:6px; font-weight:700; cursor:pointer; }
-.cart-pay-option.is-on { border-color:var(--primary); background:color-mix(in oklch,var(--primary) 10%, white); }
-.cart-pay-option.is-off { opacity:.5; cursor:not-allowed; }
+.cart-form .cart-pay-option { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 10px; border:1px solid var(--border); border-radius:6px; font-weight:700; cursor:pointer; }
+.cart-form .cart-pay-option span { flex:1; }
+.cart-form .cart-pay-option input[type="radio"] { width:16px; height:16px; margin:0 0 0 auto; flex:none; accent-color:var(--primary); }
+.cart-form .cart-pay-option.is-on { border-color:var(--primary); background:color-mix(in oklch,var(--primary) 10%, white); }
+.cart-form .cart-pay-option.is-off { opacity:.5; cursor:not-allowed; }
 .cart-pay-note { margin:0; color:var(--muted-foreground); font-size:11px; font-weight:600; }
 .card-fields { display:grid; gap:8px; padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--muted); }
 .card-fields-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }

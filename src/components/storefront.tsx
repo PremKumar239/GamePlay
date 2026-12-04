@@ -217,12 +217,14 @@ function CartPage({ listed, cart, setCart, total, ask }: {
               <fieldset className="cart-pay">
                 <legend>Payment</legend>
                 <label className={`cart-pay-option${payment === 'card' ? ' is-on' : ''}`}>
+                  <CreditCard size={16} />
+                  <span>Pay by card</span>
                   <input type="radio" name="payment" checked={payment === 'card'} onChange={() => { setChosePay(true); setPayment('card'); }} />
-                  <CreditCard size={16} /> Pay by card
                 </label>
                 <label className={`cart-pay-option${payment === 'cod' ? ' is-on' : ''}${codOk ? '' : ' is-off'}`}>
+                  <Wallet size={16} />
+                  <span>Cash on delivery</span>
                   <input type="radio" name="payment" checked={payment === 'cod'} disabled={!codOk} onChange={() => { setChosePay(true); setPayment('cod'); }} />
-                  <Wallet size={16} /> Cash on delivery
                 </label>
                 {!codOk && <p className="cart-pay-note">Cash on delivery is only available under {money(COD_LIMIT)}.</p>}
               </fieldset>

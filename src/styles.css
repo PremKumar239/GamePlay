@@ -435,14 +435,15 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .cart-buyer { display:grid; gap:8px; }
 .cart-buyer input { height:40px; width:100%; border:1px solid var(--border); border-radius:4px; padding:0 10px; background:var(--background); color:var(--foreground); }
 .cart-form { display:grid; gap:10px; margin-top:14px; }
-.cart-form label,.cart-pay { display:grid; gap:5px; font-size:11px; font-weight:700; }
-.cart-form input,.cart-form textarea { width:100%; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--foreground); padding:8px 10px; font:inherit; font-weight:500; }
-.cart-form input { min-height:38px; }
+.cart-form > label,.cart-form .card-fields label,.cart-pay { display:grid; gap:5px; font-size:11px; font-weight:700; }
+.cart-form input:not([type="radio"]),.cart-form textarea { width:100%; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--foreground); padding:8px 10px; font:inherit; font-weight:500; }
+.cart-form input:not([type="radio"]) { min-height:38px; }
 .cart-pay { margin:4px 0; }
 .cart-pay legend { margin-bottom:6px; }
-.cart-form .cart-pay-option { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 10px; border:1px solid var(--border); border-radius:6px; font-weight:700; cursor:pointer; }
-.cart-form .cart-pay-option span { flex:1; }
-.cart-form .cart-pay-option input[type="radio"] { width:16px; height:16px; margin:0 0 0 auto; flex:none; accent-color:var(--primary); }
+.cart-form .cart-pay-option { display:flex !important; flex-direction:row; align-items:center; justify-content:flex-start; gap:8px; min-height:40px; padding:0 12px; border:1px solid var(--border); border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; }
+.cart-form .cart-pay-option > svg { flex:none; }
+.cart-form .cart-pay-option > span { flex:1; min-width:0; }
+.cart-form .cart-pay-option input[type="radio"] { appearance:auto; width:14px; height:14px; min-width:14px; min-height:14px; max-width:14px; max-height:14px; margin-left:auto; padding:0; border:0; flex:none; align-self:center; accent-color:var(--primary); }
 .cart-form .cart-pay-option.is-on { border-color:var(--primary); background:color-mix(in oklch,var(--primary) 10%, white); }
 .cart-form .cart-pay-option.is-off { opacity:.5; cursor:not-allowed; }
 .cart-pay-note { margin:0; color:var(--muted-foreground); font-size:11px; font-weight:600; }

@@ -113,17 +113,31 @@ flowchart LR
 
 ## Database
 
-Canonical schema: **`db/postgres/schema.sql`**
+Canonical schema: **`db/postgres/schema.sql`** (also seeds **8 sample products** — remove after a real import).
 
 Typical tables: `products`, `categories`, `subcategories`, `orders`, `order_items`, `contact_messages`, `store_settings`, `tax_settings`, `admins`, plus reviews cache (see `google_reviews.sql` / auto-create in code).
 
-Shopify CSV import: `scripts/import-shopify-products.mjs` → `public/uploads/shopify/` + upsert into products.
+- **`db/postgres/shopify_import.sql`** — adds `products.shopify_key` for idempotent Shopify upserts. The DB role used by the import must **own** `products` (import runs `ALTER TABLE`).
+- Shopify CSV import: `scripts/import-shopify-products.mjs` downloads images into `public/uploads/shopify/` and upserts products. The CSV itself is **not** in the repo.
+
+Production Postgres (VPS) uses database **`gameplay`** and app user **`gp_user`**. See **`deployment.md`**.
 
 ## Admin
 
 - URL: `/admin` (login every visit via shell; bootstrap admin from env if `admins` is empty).
 - Areas: dashboard, products, categories, orders, messages, sales, tax, inventory, settings.
-- Uploads go to `public/uploads/`.
+- Uploads write to **`public/uploads/`** (`process.cwd()`). On production, Caddy serves `/uploads/*` from that folder so new images appear without rebuilding the Node app. Never delete `public/uploads/` on deploy.
+
+## Hosting (summary)
+
+| Environment | Role |
+|-------------|------|
+| Lovable + GitHub | Editor and sync only — not the live host |
+| Devity VPS | Production: Node 22 + pm2 + Caddy + Postgres at `/var/www/gameplay` |
+| Build | `NITRO_PRESET=node-server npm run build` → `.output/server/index.mjs` |
+| Proxy | Caddy reverse-proxies the app on port **3300**; SSL via Caddy |
+
+Full runbooks, Caddyfile pattern, redeploy steps, and checklists: **`deployment.md`**.
 
 ## Tests
 
@@ -134,3 +148,4 @@ Under `src/test/`: store, checkout, admin tax helpers, reviews, showcase, app ro
 - Prefer extending `Storefront` + `store.ts` over new parallel shells.
 - Keep API handlers in `api-server.ts`; keep browser-safe helpers free of Node/DB imports.
 - Do not treat the cart as a payment confirmation — stock and price are confirmed by the store.
+- Any production DB change should include the exact SQL for a manual VPS run (see `deployment.md`).

@@ -22,7 +22,13 @@ Include a contact section with the address, phone number, opening hours, Google 
 
 Important: Prioritize matching the reference website as closely as possible, including its banner style and visual structure. Do not use a generic gaming template. Build a complete, polished frontend with working navigation, responsive layouts, and smooth animations. Reuse the reference website's actual assets only where they are accessible and permitted; otherwise, create visually similar gaming banners. Keep the implementation clean and consistent.
 
-This project was built with [Lovable](https://lovable.dev).
+This project was built with [Lovable](https://lovable.dev). Lovable is used for the **editor and GitHub sync only** — production is self-hosted.
+
+## Docs
+
+- [`design.md`](design.md) — visual system and UI patterns
+- [`structure.md`](structure.md) — routes, modules, data flow
+- [`deployment.md`](deployment.md) — local setup, Shopify import, and **production VPS** (Caddy, pm2, Postgres)
 
 ## Build with Lovable
 
@@ -31,6 +37,10 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
 - **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+
+## Production
+
+Live hosting is a **Devity Ubuntu VPS**: Node 22 + **pm2**, **Caddy** (TLS + `/uploads` file server), Postgres. Build with `NITRO_PRESET=node-server`. Intended domains: **gameplaypakistan.com** / **www.gameplaypakistan.com**. Full runbook: [`deployment.md`](deployment.md).
 
 ## Development
 

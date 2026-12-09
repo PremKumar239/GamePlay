@@ -2,10 +2,12 @@
 
 How to run, configure, and ship **GAME PLAY**.
 
+**Production** runs on a shared **Devity VPS (Ubuntu)** with **Caddy**, **pm2**, and **Postgres**. It is **not** hosted on Lovable or Cloudflare. Lovable is only used for the editor and GitHub sync.
+
 ## Prerequisites
 
-- **Node.js** + **npm** ([nvm](https://github.com/nvm-sh/nvm) recommended)
-- **PostgreSQL** (local pgAdmin or hosted), database name typically `Gameplay` / `GamePlay`
+- **Node.js 22** + **npm** (local and VPS)
+- **PostgreSQL** (local pgAdmin or the VPS database)
 - GitHub access to the project repo
 - Optional: Google Places API key for live reviews
 
@@ -21,29 +23,33 @@ cp .env.example .env
 
 ### Database
 
-1. Create the Postgres database in pgAdmin.
+1. Create the Postgres database.
 2. Run **`db/postgres/schema.sql`** in the Query Tool (full script).
 3. Optional: **`db/postgres/google_reviews.sql`** for reviews cache (also created by app code when needed).
-4. Check connectivity:
+4. For Shopify import, also run **`db/postgres/shopify_import.sql`** (adds `products.shopify_key`). The app user must **own** the tables (or at least be able to `ALTER TABLE products`) or the import script fails.
+5. Check connectivity:
 
 ```sh
-node scripts/check-db.mjs
+node --env-file=.env scripts/check-db.mjs
 ```
+
+`schema.sql` also inserts **8 sample products**. After a real Shopify import, remove those dummy rows (typically `shopify_key IS NULL`) so they do not sit next to live catalogue items.
 
 ### Environment variables
 
-Copy from `.env.example`:
+Copy from `.env.example`. Never commit real secrets.
 
 | Variable | Purpose |
 |----------|---------|
-| `DATABASE_URL` | Postgres URL, e.g. `postgresql://postgres:PASSWORD@127.0.0.1:5432/Gameplay` |
+| `DATABASE_URL` | Postgres URL (local or VPS) |
 | `ADMIN_EMAIL` | First admin email if `admins` is empty |
-| `ADMIN_PASSWORD` | First admin password |
+| `ADMIN_PASSWORD` | First admin password — use a strong value on the VPS |
 | `ADMIN_SESSION_SECRET` | HMAC secret for admin cookie |
+| `PORT` | Local optional; **production uses `3300`** |
 | `GOOGLE_PLACES_API_KEY` | Server-only Places API (reviews ~30 min cache) |
 | `GOOGLE_PLACE_ID` | Optional; blank = auto-search for GAME PLAY Bahria |
 
-If `DATABASE_URL` is unset, `src/lib/db.ts` falls back to a local default URL — prefer an explicit `.env` for real work.
+If `DATABASE_URL` is unset, `src/lib/db.ts` falls back to a local default URL — prefer an explicit `.env`. On production, `GOOGLE_PLACES_API_KEY` may be unset; the UI then uses built-in fallback reviews.
 
 ### Dev server
 
@@ -57,56 +63,154 @@ Useful checks:
 
 - Storefront: `/`
 - Cart: `/cart`
-- Admin: `/admin` (sign in with bootstrap credentials)
-- API: `GET /api/health` → `{ ok: true, database: "postgres" }`
+- Admin: `/admin`
+- API: `GET /api/health` → `{ "ok": true, "database": "postgres" }`
 
 ### Scripts (Node)
 
 ```sh
-# Shopify catalog import (needs DATABASE_URL)
-node scripts/import-shopify-products.mjs --csv path/to/products.csv
-node scripts/import-shopify-products.mjs --csv path/to/products.csv --dry-run
-node scripts/check-shopify-import.mjs
+# Shopify catalog import (needs DATABASE_URL; prefer --env-file=.env)
+node --env-file=.env scripts/import-shopify-products.mjs --csv path/to/products.csv --dry-run
+node --env-file=.env scripts/import-shopify-products.mjs --csv path/to/products.csv
+node --env-file=.env scripts/check-shopify-import.mjs
 node scripts/inspect-shopify-csv.mjs --csv path/to/products.csv
 ```
 
-Imported images land under `public/uploads/shopify/` (gitignored).
+The import script downloads product images itself into **`public/uploads/shopify/`** (gitignored). The Shopify CSV is **not** in the repo — use the client export when re-importing. After importing images on a server where Caddy serves `/uploads`, ensure the files are world-readable, e.g. `chmod -R o+rX public/uploads`.
 
 ### Build & quality
 
+Default `npm run build` targets Cloudflare via the Lovable Nitro defaults. For a **Node** server (what production uses), set the preset:
+
 ```sh
-npm run build        # production Vite / Nitro build
-npm run build:dev    # development-mode build
-npm run preview      # preview production build
-npm run lint
-npm test             # vitest run
+NITRO_PRESET=node-server npm run build
 ```
 
-Build uses TanStack Start + Nitro; Lovable’s Vite config defaults the Nitro target toward **Cloudflare**. Output under `.nitro` / build dirs is gitignored.
+That produces **`.output/server/index.mjs`** (no `vite.config` change required). Other scripts:
 
-## Hosting (Lovable + GitHub)
+```sh
+npm run build:dev
+npm run preview
+npm run lint
+npm test
+```
 
-This repo is connected to **[Lovable](https://lovable.dev)**.
+## Lovable + GitHub (editor only)
 
-- Push to the connected branch (**`main`**) syncs into the Lovable editor.
-- **Do not force-push** or rewrite published history (rebase/amend/squash of already-pushed commits) — that can break Lovable project history (`AGENTS.md`).
+This repo stays connected to **[Lovable](https://lovable.dev)** for editing and sync — **not** for production hosting.
+
+- Push to **`main`** syncs into the Lovable editor.
+- **Do not force-push** or rewrite published history — that can break Lovable project history (`AGENTS.md`).
 - Keep `main` in a working state when you push.
-- Project editor: see the Lovable link in `README.md`.
 
-Production must reach **Postgres** from the server runtime (`DATABASE_URL`, SSL if required). Persist **`public/uploads/`** (or use remote image URLs) so product photos survive deploys.
+## Production deployment
+
+Shared **Devity VPS (Ubuntu)**. App path: **`/var/www/gameplay`**. Stack: **Node 22**, **pm2**, **Caddy** (ports 80/443), **Postgres**. Firewall allows SSH and web traffic only. **Do not use nginx or certbot** on this host — Caddy already owns 80/443 and issues certificates automatically.
+
+### Runtime layout
+
+| Piece | Detail |
+|-------|--------|
+| App directory | `/var/www/gameplay` |
+| Process manager | pm2 process name `gameplay` |
+| Node entry | `.output/server/index.mjs` |
+| Listen port | **`3300`** (`PORT=3300`; other apps use common ports) |
+| Database | Postgres database **`gameplay`**, app user **`gp_user`** |
+| Uploads | `public/uploads/` on disk; Caddy serves `/uploads/*` from `public` |
+
+Start the app **from the project folder** so uploads resolve to `process.cwd()/public/uploads`:
+
+```sh
+cd /var/www/gameplay
+pm2 start .output/server/index.mjs --name gameplay --node-args="--env-file=.env"
+```
+
+Health check: `GET /api/health` → `{ "ok": true, "database": "postgres" }`.
+
+### Production `.env` (on the VPS)
+
+Required (values live only on the server — never commit them):
+
+- `DATABASE_URL`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+- `ADMIN_SESSION_SECRET`
+- `PORT=3300`
+
+Optional: `GOOGLE_PLACES_API_KEY` / `GOOGLE_PLACE_ID` (unset → fallback reviews).
+
+### Caddy reverse proxy + SSL
+
+Config: **`/etc/caddy/Caddyfile`**. Game Play site block pattern:
+
+```caddy
+<hostname> {
+    handle /uploads/* {
+        root * /var/www/gameplay/public
+        file_server
+    }
+    handle {
+        reverse_proxy localhost:3300
+    }
+}
+```
+
+- `/uploads/*` is served **directly from** `/var/www/gameplay/public`, so **new admin uploads appear without a rebuild**.
+- Everything else proxies to the Node app on **localhost:3300**.
+- Caddy obtains TLS certificates automatically.
+- After edits: `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy`.
+
+**Domains:** the site may be live temporarily on a test hostname (e.g. sslip.io). The intended domains are **`gameplaypakistan.com`** and **`www.gameplaypakistan.com`**. Once the client’s DNS A records resolve, add those hostnames to the Caddy block above and reload Caddy. Do not put server IPs in this repo.
+
+### Database on the VPS
+
+1. Create database `gameplay` and role `gp_user`.
+2. Load **`db/postgres/schema.sql`**.
+3. Grant **ownership** of all tables, sequences, the `public` schema, and the database to **`gp_user`**. This is required because `scripts/import-shopify-products.mjs` runs `ALTER TABLE products` and fails with “must be owner of table products” if the role only has limited grants.
+4. Run **`db/postgres/shopify_import.sql`** before Shopify import if `shopify_key` is not present yet.
+5. Optional: **`db/postgres/google_reviews.sql`**.
+
+After schema load, remove the **8 dummy sample products** when the live catalogue is imported (see checklist below).
+
+### Shopify catalogue import (production)
+
+- Source CSV: client Shopify export (e.g. `products_export_1.csv`) — **not stored in git**.
+- Dry-run first, then import:
+
+```sh
+cd /var/www/gameplay
+node --env-file=.env scripts/import-shopify-products.mjs --csv products_export_1.csv --dry-run
+node --env-file=.env scripts/import-shopify-products.mjs --csv products_export_1.csv
+chmod -R o+rX public/uploads
+```
+
+A successful import downloaded images into `public/uploads/shopify/` (hundreds of files / variants). Blank gift-card and draft rows may be skipped by the script. You do **not** need a DB dump or a zip of images if the import can download from Shopify URLs.
+
+### Redeploy
+
+```sh
+cd /var/www/gameplay
+git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gameplay
+```
+
+**Never delete `public/uploads/`** — it is gitignored and holds all product images. Prefer persistent disk; do not wipe it on deploy.
 
 ## Operational notes
 
 - Checkout creates **unpaid** enquiry orders; staff confirm stock/price on WhatsApp.
 - Card fields on `/cart` are not stored and must not be logged or messaged.
+- COD is only available under **Rs. 25,000**.
 - Admin cookie: `gp_admin`, HMAC-signed, ~12 hours; first admin seeds from env when the table is empty.
-- Reviews: without Places credentials, the UI uses fallback stats/reviews in code.
+- Reviews: without Places credentials, the UI uses fallback data.
 
-## Suggested deploy checklist
+## Still to do
 
-1. Set production `DATABASE_URL`, `ADMIN_*`, and optional Google keys.
-2. Apply `db/postgres/schema.sql` (and reviews SQL if needed).
-3. `npm run build` and verify `/api/health`.
-4. Sign in to `/admin`, confirm products and store settings.
-5. Place a test enquiry under COD limit and confirm WhatsApp + order row.
-6. Push to `main` without rewriting history; confirm Lovable sync.
+- [ ] Add **gameplaypakistan.com** and **www.gameplaypakistan.com** to the Caddy site block once DNS A records resolve; validate and reload Caddy
+- [ ] Set a **strong `ADMIN_PASSWORD`** on the VPS
+- [ ] Remove the **8 dummy sample products** left by `schema.sql` (e.g. rows with `shopify_key IS NULL` after import)
+- [ ] Smoke-test live: shop, product page, admin, and a test order **under Rs. 25,000** that opens WhatsApp
+- [ ] Set up backups: nightly database dump **and** a copy of `public/uploads`
+
+## Database changes
+
+If a change requires SQL on production, document the **exact query** for a manual run on the VPS. Do not rely on undocumented migrations. Prefer additive, idempotent SQL where possible.

@@ -61,6 +61,8 @@ function mapPublicProductDetail(row: PublicProductDetailRow) {
 }
 
 const PRODUCTS_CACHE_MS = 30_000;
+/** Browser/proxy must not keep product JSON after admin deletes — only the short in-memory server cache is intentional. */
+const PRODUCTS_CACHE_CONTROL = 'private, no-store';
 let productsCache: { at: number; payload: { products: PublicProductRow[] } } | null = null;
 
 function invalidateProductsCache() {
@@ -154,7 +156,7 @@ export async function handleApi(request: Request) {
     if (path === '/api/products' && method === 'GET') {
       const now = Date.now();
       if (productsCache && now - productsCache.at < PRODUCTS_CACHE_MS) {
-        return json(productsCache.payload, 200, { 'cache-control': 'public, max-age=30' });
+        return json(productsCache.payload, 200, { 'cache-control': PRODUCTS_CACHE_CONTROL });
       }
       const result = await query<PublicProductRow>(
         'select id,name,category,group_name,subcategory,image_url,price,old_price,badge,stock from products order by id',
@@ -163,7 +165,7 @@ export async function handleApi(request: Request) {
         products: result.rows.map(mapPublicProduct),
       };
       productsCache = { at: now, payload };
-      return json(payload, 200, { 'cache-control': 'public, max-age=30' });
+      return json(payload, 200, { 'cache-control': PRODUCTS_CACHE_CONTROL });
     }
 
     const productDetailMatch = path.match(/^\/api\/products\/(\d+)$/);
@@ -175,7 +177,7 @@ export async function handleApi(request: Request) {
       );
       const row = result.rows[0];
       if (!row) return json({ error: 'Product not found.' }, 404);
-      return json({ product: mapPublicProductDetail(row) }, 200, { 'cache-control': 'public, max-age=30' });
+      return json({ product: mapPublicProductDetail(row) }, 200, { 'cache-control': PRODUCTS_CACHE_CONTROL });
     }
 
     if (path === '/api/catalog' && method === 'GET') {

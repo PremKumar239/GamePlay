@@ -107,7 +107,7 @@ On SSR it calls `handleApi` directly; in the browser it uses `apiRequest`.
 
 Public examples:
 
-- `GET /api/products` — **slim** grid fields only (`id`, `name`, `category`, `group_name`, `subcategory`, `image_url`, `price`, `old_price`, `badge`, `stock`). No `description` / `image_key`. **30s in-memory cache** + `Cache-Control: public, max-age=30`. Cache cleared via `invalidateProductsCache()` after admin product POST/PUT/DELETE and stock PATCH.
+- `GET /api/products` — **slim** grid fields only (`id`, `name`, `category`, `group_name`, `subcategory`, `image_url`, `price`, `old_price`, `badge`, `stock`). No `description` / `image_key`. **~30s in-memory server cache** + `Cache-Control: private, no-store` (browsers must not keep deleted items). Cache cleared via `invalidateProductsCache()` after admin product POST/PUT/DELETE and stock PATCH.
 - `GET /api/catalog`, `/api/settings`, `/api/reviews`, `/api/health`
 - `POST /api/enquiries` — order + line items; COD blocked if total ≥ Rs. 25,000; no card PAN stored
 - `POST /api/contact`

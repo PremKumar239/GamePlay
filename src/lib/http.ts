@@ -3,6 +3,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const response = await fetch(path, {
     credentials: 'include',
     ...init,
+    cache: 'no-store',
     headers: isForm ? init.headers : { 'content-type': 'application/json', ...init.headers },
   });
   const data = await response.json().catch(() => ({})) as { error?: string } & T;

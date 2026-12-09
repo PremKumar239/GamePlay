@@ -18,15 +18,17 @@ Orders are **WhatsApp enquiries**, not a payment gateway. Cart and wishlist live
 src/
   routes/              # TanStack file routes (+ routeTree.gen.ts)
   components/
-    storefront.tsx     # Main storefront UI shell
-    shopping-context.tsx
+    storefront.tsx     # Main storefront UI shell (receives loader data)
+    storefront-states.tsx  # Pending skeletons + error/retry UI
+    shopping-context.tsx   # Cart / wishlist only (no catalog seed)
     product-showcase.tsx
     reviews-panel.tsx
     admin/             # Admin pages + shell
     ui/                # shadcn-style primitives
   lib/
-    store.ts           # Browser-safe catalog fallbacks + API loaders
-    api-server.ts      # All /api handlers
+    store.ts           # Browser-safe helpers + client API loaders (no sample catalog)
+    storefront-data.ts # fetchStorefrontBundle for SSR + client
+    api-server.ts      # All /api handlers (+ products cache)
     db.ts              # Postgres pool
     admin.ts           # Admin API client helpers
     checkout.ts        # COD limit + validation helpers
@@ -58,32 +60,55 @@ supabase/migrations/   # Historical SQL reference (app uses pg + db/postgres)
 
 Root (`__root.tsx`) wraps the tree with fonts, CSS, `QueryClientProvider`, and **`ShoppingProvider`**.
 
-Home, shop, contact (and the other storefront pages) share **`Storefront`** so nav and design stay aligned (`AGENTS.md`).
+Home, shop, contact (and the other storefront pages) share **`Storefront`** so nav and design stay aligned (`AGENTS.md`). Each of those leaf routes has a **loader** that calls `fetchStorefrontBundle`.
 
 ## Core modules
 
 ### Storefront (`components/storefront.tsx`)
 
-Single presentation layer for header, nav, mega menu, home sections (hero, categories, rotating category banners, showcases, gift cards, featured products), shop grid, cart page, contact, about, and product detail.
+Single presentation layer for header, nav, mega menu, home sections, shop grid, cart, contact, about, and product detail. It takes a required **`data: StorefrontBundle`** prop from the route loader — it does **not** seed UI from sample products/catalog.
+
+### Loading & errors (`components/storefront-states.tsx`)
+
+- **`pendingComponent`**: skeleton placeholders for header/nav, category tiles, and product grid while the loader runs (client navigations).
+- **`errorComponent`**: message + **Try again** (`router.invalidate()` + reset). Never falls back to dummy catalog data.
 
 ### Shopping context
 
 - `cart`: `Record<productId, quantity>`
 - `favorites`: wishlist ids
 - `wishOnly`: filter toggle  
-Survives in-app navigation for the session; cleared on full reload.
+Survives in-app navigation for the session; cleared on full reload. Does **not** hold products or catalog.
 
 ### `lib/store.ts`
 
-- Fallback sample `products` / `catalog` / store facts for SSR and offline-friendly UI
-- Loaders: `loadProductsFromDatabase`, `loadCatalogFromDatabase`, `loadStoreFacts`, `loadReviews`
-- Helpers: `money`, `filterProducts`, `shopSearch`, `whatsappTo`, `placeEnquiry`, `placeContactMessage`
+Browser-safe helpers only (no sample `products` / `catalog` / `defaultFacts` / `business`):
+
+- Money, links: `money`, `mailTo`, `whatsappTo`, `phoneLink`, `shopSearch`
+- Catalog helpers: `mapProductRow`, `decorateCatalog` (static category tile images), `filterProducts`, `getProduct`, `cartTotal`
+- Gift UI constants: `giftBrands`, `giftAmounts`
+- Client loaders: `loadProductsFromDatabase`, `loadCatalogFromDatabase`, `loadStoreFacts`, `loadReviews`
+- Mutations: `placeEnquiry`, `placeContactMessage`
+
+### `lib/storefront-data.ts`
+
+`fetchStorefrontBundle()` loads **real** data in parallel:
+
+| Source | Used for |
+|--------|----------|
+| `GET /api/products` | Product grid / detail from DB |
+| `GET /api/catalog` | Categories + subcategories (+ `decorateCatalog` images) |
+| `GET /api/settings` | Store facts (throws if incomplete) |
+| `GET /api/reviews` | Rating / count for contact & about |
+
+On SSR it calls `handleApi` directly; in the browser it uses `apiRequest`.
 
 ### API (`lib/api-server.ts` via `server.ts`)
 
 Public examples:
 
-- `GET /api/products`, `/api/catalog`, `/api/settings`, `/api/reviews`, `/api/health`
+- `GET /api/products` — **slim** grid fields only (`id`, `name`, `category`, `group_name`, `subcategory`, `image_url`, `price`, `old_price`, `badge`, `stock`). No `description` / `image_key`. **30s in-memory cache** + `Cache-Control: public, max-age=30`. Cache cleared via `invalidateProductsCache()` after admin product POST/PUT/DELETE and stock PATCH.
+- `GET /api/catalog`, `/api/settings`, `/api/reviews`, `/api/health`
 - `POST /api/enquiries` — order + line items; COD blocked if total ≥ Rs. 25,000; no card PAN stored
 - `POST /api/contact`
 
@@ -98,18 +123,23 @@ Admin routes under `/api/admin/*` (cookie session `gp_admin`).
 
 ```mermaid
 flowchart LR
-  Browser --> Storefront
-  Storefront --> ShoppingProvider
-  Storefront --> APIs["/api/*"]
+  RouteLoader["Route loader"] --> Bundle["fetchStorefrontBundle"]
+  Bundle --> SSR["SSR handleApi"]
+  Bundle --> Client["Client apiRequest"]
+  SSR --> APIs["/api/products catalog settings reviews"]
+  Client --> APIs
   APIs --> Postgres
+  RouteLoader --> Storefront
+  Storefront --> ShoppingProvider
   Storefront --> WhatsApp["WhatsApp enquiry"]
-  Admin["/admin"] --> APIs
+  Admin["/admin mutations"] --> Invalidate["invalidateProductsCache"]
 ```
 
-1. Catalog/settings/reviews load from `/api/*` when the DB is available; otherwise fallbacks in `store.ts`.
-2. Add to Cart updates context and may run `flyToCart`.
-3. Cart submit → `POST /api/enquiries` → `orders` / `order_items` → WhatsApp message (no card number).
-4. Admin manages products, categories, orders, messages, tax, inventory, and store settings against the same Postgres database.
+1. Storefront leaf routes load the bundle in the **TanStack route loader** so SSR can send real products/catalog/settings/reviews before first paint.
+2. While the loader is pending on client navigations, **skeletons** show. On failure, **error + retry** — never sample store data.
+3. Add to Cart updates context and may run `flyToCart`.
+4. Cart submit → `POST /api/enquiries` → `orders` / `order_items` → WhatsApp message (no card number).
+5. Admin product/stock mutations invalidate the public products cache so the storefront sees fresh stock and catalogue.
 
 ## Database
 
@@ -141,11 +171,11 @@ Full runbooks, Caddyfile pattern, redeploy steps, and checklists: **`deployment.
 
 ## Tests
 
-Under `src/test/`: store, checkout, admin tax helpers, reviews, showcase, app routing. Run with `npm test`.
+Under `src/test/`: store helpers (local fixtures — no production dummy catalog), checkout, admin tax helpers, reviews, showcase, app routing. Run with `npm test`.
 
 ## Conventions
 
-- Prefer extending `Storefront` + `store.ts` over new parallel shells.
+- Prefer extending `Storefront` + route loaders over client `useEffect` catalog fetches.
 - Keep API handlers in `api-server.ts`; keep browser-safe helpers free of Node/DB imports.
 - Do not treat the cart as a payment confirmation — stock and price are confirmed by the store.
 - Any production DB change should include the exact SQL for a manual VPS run (see `deployment.md`).

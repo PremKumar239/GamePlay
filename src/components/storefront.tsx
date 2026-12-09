@@ -31,21 +31,38 @@ import { HomeShowcases } from '@/components/product-showcase';
 import { flyToCart } from '@/lib/fly-to-cart';
 import { canPayCashOnDelivery, COD_LIMIT, formatCardExpiry, formatCardNumber, isValidCardCvv, isValidCardExpiry, isValidCardNumber, isValidEmail, isValidPhone, type CheckoutPayment } from '@/lib/checkout';
 import { ReviewsPanel, ReviewsTab } from '@/components/reviews-panel';
-import { business, catalog, defaultFacts, giftAmounts, giftBrands, getProduct, products, money, mailTo, filterProducts, phoneLink, shopSearch, loadCatalogFromDatabase, loadProductsFromDatabase, loadReviews, loadStoreFacts, mergeCatalog, placeContactMessage, placeEnquiry, whatsappTo, type CatalogGroup, type Product, type StoreFacts } from '@/lib/store';
+import { giftAmounts, giftBrands, getProduct, money, filterProducts, phoneLink, shopSearch, placeContactMessage, placeEnquiry, whatsappTo, type CatalogGroup, type Product, type StoreFacts } from '@/lib/store';
+import type { StorefrontBundle } from '@/lib/storefront-data';
 import { useShopping } from '@/components/shopping-context';
 
 export function Brand() { return <Link to="/" className="brand" aria-label="GAME PLAY home"><img src="/favicon.png" alt="" width={52} height={52} /><span className="brand-lockup"><span className="brand-name">GAME PLAY</span><span className="brand-tag">Gaming store</span></span></Link>; }
 
-export function Storefront({ page = 'home', initialCategory = 'All', initialSub = '', initialQuery = '', initialDeals = false, productId }: { page?: 'home' | 'shop' | 'contact' | 'categories' | 'about' | 'product' | 'cart'; initialCategory?: string; initialSub?: string; initialQuery?: string; initialDeals?: boolean; productId?: number }) {
+export function Storefront({
+  data,
+  page = 'home',
+  initialCategory = 'All',
+  initialSub = '',
+  initialQuery = '',
+  initialDeals = false,
+  productId,
+}: {
+  data: StorefrontBundle;
+  page?: 'home' | 'shop' | 'contact' | 'categories' | 'about' | 'product' | 'cart';
+  initialCategory?: string;
+  initialSub?: string;
+  initialQuery?: string;
+  initialDeals?: boolean;
+  productId?: number;
+}) {
+  const listed = data.products;
+  const groups = data.catalog;
+  const facts = data.facts;
+  const reviewStats = data.reviews;
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
   const [subcategory, setSubcategory] = useState(initialSub);
   const [deals, setDeals] = useState(initialDeals);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const [listed, setListed] = useState(products);
-  const [groups, setGroups] = useState(catalog);
-  const [facts, setFacts] = useState<StoreFacts>(defaultFacts);
-  const [reviewStats, setReviewStats] = useState({ rating: business.rating, count: business.reviews });
   const {cart, setCart, favorites, setFavorites, wishOnly, setWishOnly} = useShopping();
   const navigate = useNavigate();
   const [reviewsOpen, setReviewsOpen] = useState(false);
@@ -59,14 +76,6 @@ export function Storefront({ page = 'home', initialCategory = 'All', initialSub 
     if (!target) return;
     requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth' }));
   }, [page, initialCategory, initialSub]);
-  useEffect(() => {
-    let cancel = false;
-    loadProductsFromDatabase().then(rows => { if (!cancel && rows) setListed(rows); });
-    loadCatalogFromDatabase().then(rows => { if (!cancel) setGroups(mergeCatalog(rows)); });
-    loadStoreFacts().then(rows => { if (!cancel && rows) setFacts(rows); });
-    loadReviews().then(rows => { if (!cancel) setReviewStats({ rating: rows.rating, count: rows.count }); });
-    return () => { cancel = true; };
-  }, []);
   const count = Object.values(cart).reduce((s, n) => s + n, 0);
   const add = (id: number) => { setCart(prev => ({ ...prev, [id]: (prev[id] ?? 0) + 1 })); };
   const toggleFavorite = (id: number) => setFavorites(prev => prev.includes(id) ? prev.filter(n => n !== id) : [...prev, id]);
@@ -506,9 +515,7 @@ function ContactSection({ full, facts, directions, ask, onOpenReviews, reviewSta
     setFormNotice('');
     try {
       await saveMessage();
-      setFormNotice('Message saved for GAME PLAY. Opening your email app…');
-      const subject = name.trim() ? `GAME PLAY enquiry from ${name.trim()}` : 'GAME PLAY website enquiry';
-      window.location.href = mailTo(business.email, subject, buildMessage());
+      setFormNotice('Message saved for GAME PLAY. The store will reply using the email you provided.');
       setMessage('');
     } catch (reason) {
       setFormError(reason instanceof Error ? reason.message : 'Could not save the message.');
@@ -545,7 +552,7 @@ function ContactSection({ full, facts, directions, ask, onOpenReviews, reviewSta
       <nav className="crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span>Contact Us</span></nav>
       <div className="contact-form-panel is-first">
         <div className="section-heading"><h2>Send a message</h2></div>
-        <p className="contact-form-lead">Ask about stock, prices, gift cards or anything else. Send on WhatsApp for the fastest reply, or open your email app.</p>
+        <p className="contact-form-lead">Ask about stock, prices, gift cards or anything else. Send on WhatsApp for the fastest reply, or save a message for email follow-up.</p>
         <form className="contact-form" onSubmit={event => void sendWhatsApp(event)}>
           <label><span>Name</span><input name="name" autoComplete="name" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} disabled={sending} /></label>
           <label><span>Email</span><input name="email" type="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={e => setEmail(e.target.value)} disabled={sending} /></label>
@@ -553,11 +560,11 @@ function ContactSection({ full, facts, directions, ask, onOpenReviews, reviewSta
           <label className="contact-form-message"><span>Your question</span><textarea name="message" rows={5} required placeholder="Ask about a product, gift card, store hours or anything else..." value={message} onChange={e => setMessage(e.target.value)} disabled={sending} /></label>
           <div className="contact-form-actions">
             <Button type="submit" variant="shop" disabled={sending}><MessageCircle /> {sending ? 'Saving…' : 'Send on WhatsApp'}</Button>
-            <Button type="button" variant="outline" disabled={sending} onClick={() => void sendEmail()}>Send by Email <ArrowUpRight /></Button>
+            <Button type="button" variant="outline" disabled={sending} onClick={() => void sendEmail()}>Save for email reply</Button>
           </div>
           {formNotice && <p className="contact-form-ok">{formNotice}</p>}
           {formError && <p className="contact-form-error">{formError}</p>}
-          <p className="gift-note">Your message is saved in the GAME PLAY admin panel. WhatsApp or email can still open so you can follow up with the store.</p>
+          <p className="gift-note">Your message is saved in the GAME PLAY admin panel so the store can follow up.</p>
         </form>
       </div>
       <div className="mt-8 border-t border-border pt-6">

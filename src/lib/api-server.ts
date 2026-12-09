@@ -21,6 +21,52 @@ function json(data: unknown, status = 200, headers?: HeadersInit) {
   });
 }
 
+type PublicProductRow = {
+  id: number;
+  name: string;
+  category: string;
+  group_name: string | null;
+  subcategory: string | null;
+  image_url: string | null;
+  price: number;
+  old_price: number | null;
+  badge: string | null;
+  stock: number;
+};
+
+type PublicProductDetailRow = PublicProductRow & {
+  description: string | null;
+};
+
+function mapPublicProduct(row: PublicProductRow) {
+  return {
+    id: Number(row.id),
+    name: row.name,
+    category: row.category,
+    group_name: row.group_name,
+    subcategory: row.subcategory,
+    image_url: row.image_url,
+    price: Number(row.price),
+    old_price: row.old_price == null ? null : Number(row.old_price),
+    badge: row.badge,
+    stock: Number(row.stock ?? 0),
+  };
+}
+
+function mapPublicProductDetail(row: PublicProductDetailRow) {
+  return {
+    ...mapPublicProduct(row),
+    description: row.description ?? '',
+  };
+}
+
+const PRODUCTS_CACHE_MS = 30_000;
+let productsCache: { at: number; payload: { products: PublicProductRow[] } } | null = null;
+
+function invalidateProductsCache() {
+  productsCache = null;
+}
+
 function signSession(email: string) {
   const exp = Date.now() + SESSION_HOURS * 60 * 60 * 1000;
   const payload = `${email}|${exp}`;
@@ -106,8 +152,30 @@ export async function handleApi(request: Request) {
     }
 
     if (path === '/api/products' && method === 'GET') {
-      const result = await query<AdminProduct>('select id,name,category,group_name,subcategory,image_key,image_url,price,old_price,badge,description,stock from products order by id');
-      return json({ products: result.rows.map(mapProduct) });
+      const now = Date.now();
+      if (productsCache && now - productsCache.at < PRODUCTS_CACHE_MS) {
+        return json(productsCache.payload, 200, { 'cache-control': 'public, max-age=30' });
+      }
+      const result = await query<PublicProductRow>(
+        'select id,name,category,group_name,subcategory,image_url,price,old_price,badge,stock from products order by id',
+      );
+      const payload = {
+        products: result.rows.map(mapPublicProduct),
+      };
+      productsCache = { at: now, payload };
+      return json(payload, 200, { 'cache-control': 'public, max-age=30' });
+    }
+
+    const productDetailMatch = path.match(/^\/api\/products\/(\d+)$/);
+    if (productDetailMatch && method === 'GET') {
+      const id = Number(productDetailMatch[1]);
+      const result = await query<PublicProductDetailRow>(
+        'select id,name,category,group_name,subcategory,image_url,price,old_price,badge,stock,description from products where id = $1',
+        [id],
+      );
+      const row = result.rows[0];
+      if (!row) return json({ error: 'Product not found.' }, 404);
+      return json({ product: mapPublicProductDetail(row) }, 200, { 'cache-control': 'public, max-age=30' });
     }
 
     if (path === '/api/catalog' && method === 'GET') {
@@ -229,6 +297,7 @@ export async function handleApi(request: Request) {
         'insert into products (name, group_name, subcategory, category, price, old_price, stock, description, badge, image_url, image_key) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
         [input.name, input.group_name, input.subcategory || null, input.subcategory || input.group_name, input.price, input.old_price, input.stock, input.description, input.badge, input.image_url, input.image_key || 'remote'],
       );
+      invalidateProductsCache();
       return json({ ok: true });
     }
 
@@ -240,6 +309,7 @@ export async function handleApi(request: Request) {
         'update products set name=$1, group_name=$2, subcategory=$3, category=$4, price=$5, old_price=$6, stock=$7, description=$8, badge=$9, image_url=$10, image_key=$11 where id=$12',
         [input.name, input.group_name, input.subcategory || null, input.subcategory || input.group_name, input.price, input.old_price, input.stock, input.description, input.badge, input.image_url, input.image_key || 'remote', Number(productMatch[1])],
       );
+      invalidateProductsCache();
       return json({ ok: true });
     }
     if (productMatch && method === 'DELETE') {
@@ -251,6 +321,7 @@ export async function handleApi(request: Request) {
         await unlink(join(process.cwd(), 'public', imageUrl)).catch(() => undefined);
       }
       await query('delete from products where id = $1', [id]);
+      invalidateProductsCache();
       return json({ ok: true });
     }
 
@@ -259,6 +330,7 @@ export async function handleApi(request: Request) {
       await requireAdmin(request);
       const body = await parseBody(request);
       await query('update products set stock = $1 where id = $2', [Number(body.stock), Number(stockMatch[1])]);
+      invalidateProductsCache();
       return json({ ok: true });
     }
 

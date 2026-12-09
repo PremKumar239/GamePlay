@@ -61,10 +61,11 @@ Vite starts via `@lovable.dev/vite-tanstack-config` (port/host may be chosen by 
 
 Useful checks:
 
-- Storefront: `/`
+- Storefront: `/` (SSR loader fetches `/api/products`, `/api/catalog`, `/api/settings`, `/api/reviews` — no sample catalog fallback)
 - Cart: `/cart`
 - Admin: `/admin`
 - API: `GET /api/health` → `{ "ok": true, "database": "postgres" }`
+- Slim products: `GET /api/products` returns grid fields only and may send `Cache-Control: public, max-age=30`
 
 ### Scripts (Node)
 
@@ -201,7 +202,9 @@ git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gamep
 - Card fields on `/cart` are not stored and must not be logged or messaged.
 - COD is only available under **Rs. 25,000**.
 - Admin cookie: `gp_admin`, HMAC-signed, ~12 hours; first admin seeds from env when the table is empty.
-- Reviews: without Places credentials, the UI uses fallback data.
+- Storefront leaf routes use TanStack **route loaders** so SSR sends real DB data before paint. Client navigations show skeletons while loading, and error + retry on failure — never sample products/catalog.
+- `GET /api/products` keeps a **~30s in-memory cache** (plus `Cache-Control: max-age=30`). Admin product create/update/delete and stock PATCH call `invalidateProductsCache()` so the storefront does not keep stale rows for long. After deploy, a `pm2 restart` also clears that process-local cache.
+- Reviews: without Places credentials, `GET /api/reviews` may return saved/fallback review payload from the server; the storefront still only shows what that API returns (no client-side sample catalog).
 
 ## Still to do
 

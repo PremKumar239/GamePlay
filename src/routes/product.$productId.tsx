@@ -1,10 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Storefront } from '@/components/storefront';
+import { StorefrontError, StorefrontPending } from '@/components/storefront-states';
 import { getProduct } from '@/lib/store';
+import { fetchStorefrontProductPage } from '@/lib/storefront-data';
 
 export const Route = createFileRoute('/product/$productId')({
-  head: ({ params }) => {
-    const product = getProduct(Number(params.productId));
+  loader: ({ params }) => fetchStorefrontProductPage(Number(params.productId)),
+  pendingComponent: StorefrontPending,
+  errorComponent: StorefrontError,
+  head: ({ params, loaderData }) => {
+    const product = loaderData ? getProduct(Number(params.productId), loaderData.products) : null;
     const title = product ? `${product.name} | GAME PLAY` : 'Product | GAME PLAY';
     const description = product?.description || 'View product details, stock and price at GAME PLAY, Bahria Town, Lahore. Enquire on WhatsApp.';
     return {
@@ -22,6 +27,7 @@ export const Route = createFileRoute('/product/$productId')({
 });
 
 function ProductPage() {
+  const data = Route.useLoaderData();
   const { productId } = Route.useParams();
-  return <Storefront page="product" productId={Number(productId)} />;
+  return <Storefront data={data} page="product" productId={Number(productId)} />;
 }

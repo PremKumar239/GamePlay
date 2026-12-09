@@ -134,25 +134,9 @@ insert into public.tax_settings (id, card_tax_percent, cod_tax_percent)
 values (1, 0, 0)
 on conflict (id) do nothing;
 
-insert into public.products (id, name, category, group_name, subcategory, image_key, price, old_price, badge)
-values
-  (1, 'PlayStation 5 Slim — Disc Edition, 1TB', 'Consoles', 'PlayStation', 'Consoles', 'product-0', 169999, 179999, 'BEST SELLER'),
-  (2, 'DualSense Wireless Controller — White', 'Controllers', 'PlayStation', 'Controllers', 'product-1', 19999, 22499, 'HOT DEAL'),
-  (3, 'Premium Over-Ear Gaming Headset', 'Headsets', null, null, 'product-2', 12499, null, null),
-  (4, 'Nintendo Switch — Neon Blue & Red', 'Consoles', 'Nintendo', 'Consoles', 'product-5', 74999, null, 'POPULAR'),
-  (5, 'RGB Mechanical Gaming Keyboard', 'Keyboards', null, null, 'product-3', 14999, 17999, 'HOT DEAL'),
-  (6, 'Wireless Performance Gaming Mouse', 'Mice', null, null, 'product-4', 8999, null, null),
-  (7, 'Action & Adventure — PlayStation Games', 'Games', 'PlayStation', 'Games', 'games-banner', 14999, null, 'NEW ARRIVAL'),
-  (8, 'DualSense Controller & Headset Bundle', 'Controllers', 'PlayStation', 'Controllers', 'product-1', 29999, 32498, 'BUNDLE DEAL')
-on conflict (id) do update set
-  name = excluded.name,
-  category = excluded.category,
-  group_name = excluded.group_name,
-  subcategory = excluded.subcategory,
-  image_key = excluded.image_key,
-  price = excluded.price,
-  old_price = excluded.old_price,
-  badge = excluded.badge;
+-- No demo product seed. Catalogue comes from admin or Shopify import.
+-- (Older schema versions upserted 8 sample rows on conflict — that restored
+-- deleted demos whenever schema.sql was re-run. Do not bring that back.)
 
 select setval(pg_get_serial_sequence('public.products', 'id'), coalesce((select max(id) from public.products), 1), true);
 

@@ -33,7 +33,7 @@ cp .env.example .env
 node --env-file=.env scripts/check-db.mjs
 ```
 
-`schema.sql` also inserts **8 sample products**. After a real Shopify import, remove those dummy rows (typically `shopify_key IS NULL`) so they do not sit next to live catalogue items.
+`schema.sql` does **not** seed demo products. Add catalogue via admin or Shopify import (`scripts/import-shopify-products.mjs`).
 
 ### Environment variables
 
@@ -171,8 +171,6 @@ Config: **`/etc/caddy/Caddyfile`**. Game Play site block pattern:
 4. Run **`db/postgres/shopify_import.sql`** before Shopify import if `shopify_key` is not present yet.
 5. Optional: **`db/postgres/google_reviews.sql`**.
 
-After schema load, remove the **8 dummy sample products** when the live catalogue is imported (see checklist below).
-
 ### Shopify catalogue import (production)
 
 - Source CSV: client Shopify export (e.g. `products_export_1.csv`) — **not stored in git**.
@@ -210,7 +208,7 @@ git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gamep
 
 - [ ] Add **gameplaypakistan.com** and **www.gameplaypakistan.com** to the Caddy site block once DNS A records resolve; validate and reload Caddy
 - [ ] Set a **strong `ADMIN_PASSWORD`** on the VPS
-- [ ] Remove the **8 dummy sample products** left by `schema.sql` (e.g. rows with `shopify_key IS NULL` after import)
+- [ ] Redeploy so the VPS runs current `main` (SSR loaders; no hardcoded demo catalogue). Live `/api/products` already returns the Shopify catalogue — an old Node build is what still paints the 8 demos on `/shop`.
 - [ ] Smoke-test live: shop, product page, admin, and a test order **under Rs. 25,000** that opens WhatsApp
 - [ ] Set up backups: nightly database dump **and** a copy of `public/uploads`
 

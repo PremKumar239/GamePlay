@@ -143,7 +143,7 @@ flowchart LR
 
 ## Database
 
-Canonical schema: **`db/postgres/schema.sql`** (also seeds **8 sample products** — remove after a real import).
+Canonical schema: **`db/postgres/schema.sql`** (no demo product seed — catalogue from admin or Shopify import).
 
 Typical tables: `products`, `categories`, `subcategories`, `orders`, `order_items`, `contact_messages`, `store_settings`, `tax_settings`, `admins`, plus reviews cache (see `google_reviews.sql` / auto-create in code).
 

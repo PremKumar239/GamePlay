@@ -148,12 +148,16 @@ export async function placeContactMessage(name: string, email: string, phone: st
   return result.id;
 }
 
+function sameLabel(left?: string, right?: string) {
+  return (left ?? '').trim().toLowerCase() === (right ?? '').trim().toLowerCase();
+}
+
 export function filterProducts(category: string, query: string, deals = false, subcategory = '', source: Product[]) {
   return source.filter(p => {
-    const inGroup = category !== 'All' && p.group === category;
-    const inLegacy = category !== 'All' && p.category === category;
+    const inGroup = category !== 'All' && sameLabel(p.group, category);
+    const inLegacy = category !== 'All' && sameLabel(p.category, category);
     const matchesCategory = category === 'All' || inGroup || inLegacy;
-    const matchesSub = !subcategory || (p.group === category && p.subcategory === subcategory);
+    const matchesSub = !subcategory || sameLabel(p.subcategory, subcategory);
     return matchesCategory && matchesSub && p.name.toLowerCase().includes(query.toLowerCase()) && (!deals || Boolean(p.oldPrice));
   });
 }

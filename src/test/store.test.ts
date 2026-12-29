@@ -69,6 +69,11 @@ describe('Shopping helpers with local fixtures', () => {
   it('totals item quantities', () => expect(cartTotal({ 1: 2, 2: 1 }, sampleProducts)).toBe(396997));
   it('keeps PlayStation games separate from other groups', () =>
     expect(filterProducts('PlayStation', '', false, 'Games', sampleProducts).map(p => p.id)).toEqual([7]));
+  it('shows only the selected PlayStation subcategory', () => {
+    expect(filterProducts('PlayStation', '', false, 'Consoles', sampleProducts).map(p => p.id)).toEqual([1]);
+    expect(filterProducts('PlayStation', '', false, 'Controllers', sampleProducts).map(p => p.id)).toEqual([2]);
+    expect(filterProducts('PlayStation', '', false, 'Accessories', sampleProducts).map(p => p.id)).toEqual([8]);
+  });
   it('lists every PlayStation product when the subcategory is open', () =>
     expect(filterProducts('PlayStation', '', false, '', sampleProducts).map(p => p.id)).toEqual([1, 2, 7, 8]));
   it('leaves an empty category empty', () =>

@@ -33,7 +33,7 @@ cp .env.example .env
 node --env-file=.env scripts/check-db.mjs
 ```
 
-`schema.sql` does **not** seed demo products. Add catalogue via admin or Shopify import (`scripts/import-shopify-products.mjs`).
+`schema.sql` does **not** seed demo products. Add catalogue via admin or Shopify import (`scripts/import-shopify-products.mjs`). If subcategory filters mix games, controllers and consoles, run **`db/postgres/fix_product_subcategories.sql`** once on that database.
 
 ### Environment variables
 

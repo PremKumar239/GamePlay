@@ -151,6 +151,7 @@ Canonical schema: **`db/postgres/schema.sql`** (no demo product seed — catalog
 Typical tables: `products`, `categories`, `subcategories`, `orders`, `order_items`, `contact_messages`, `store_settings`, `tax_settings`, `admins`, plus reviews cache (see `google_reviews.sql` / auto-create in code).
 
 - **`db/postgres/shopify_import.sql`** — adds `products.shopify_key` for idempotent Shopify upserts. The DB role used by the import must **own** `products` (import runs `ALTER TABLE`).
+- **`db/postgres/fix_product_subcategories.sql`** — recategorizes products whose `subcategory` does not match the item (for example games or controllers stored as Consoles). Run it manually when shop subcategory filters show mixed products.
 - Shopify CSV import: `scripts/import-shopify-products.mjs` downloads images into `public/uploads/shopify/` and upserts products. The CSV itself is **not** in the repo.
 
 Production Postgres (VPS) uses database **`gameplay`** and app user **`gp_user`**. See **`deployment.md`**.

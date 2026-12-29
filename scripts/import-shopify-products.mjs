@@ -67,11 +67,31 @@ function classify(title, type, productCategory) {
 
   let subcategory = 'Accessories';
   let category = 'Accessories';
-  if (/dvd game|nintendo games|physical game|video game software|video game/.test(hay) && !/accessor|controller|console|headset|wheel/.test(type.toLowerCase())) {
+  const titleHay = title.toLowerCase();
+  const isConsoleHardware = (
+    (/\bconsole\b/.test(titleHay) && !/console edition/.test(titleHay))
+    || /\bps5 slim digital\b/.test(titleHay)
+    || /\bps5 pro\b/.test(titleHay)
+    || /playstation 5 pro/.test(titleHay)
+    || /nintendo switch lite/.test(titleHay)
+    || /nintendo switch.*oled/.test(titleHay)
+    || /nintendo switch 2\s*[—–-]/.test(titleHay)
+    || /vr headset|virtual reality headset|mixed reality headset/.test(titleHay)
+    || /playstation vr2/.test(titleHay)
+  ) && (
+    /nintendo switch lite|nintendo switch.*oled|nintendo switch 2\s*[—–-]|vr headset|virtual reality headset|mixed reality headset|playstation vr2/.test(titleHay)
+    || !/(controller|dualsense|dualshock|joy-?con|camera|remote|carrying case|travel bag|faceplate|cover|stand)/.test(titleHay)
+  );
+  const isGameTitle = /[-–—]\s*(playstation\s*[45]|nintendo switch)|for nintendo switch|\(original game\)/i.test(title)
+    || /dvd game|nintendo games|physical game|video game software|video game/.test(hay);
+  if (isConsoleHardware) {
+    subcategory = 'Consoles';
+    category = 'Consoles';
+  } else if (isGameTitle && !/accessor|controller|console|headset|wheel/.test(type.toLowerCase())) {
     subcategory = 'Games';
     category = 'Games';
   }
-  if (/controller/.test(hay) && !/racing wheel|handbrake|shifter|playseat|driving force|controller grip|silicone cover|silicone case/.test(hay)) {
+  if (!isConsoleHardware && /(controller|dualsense|dualshock|joy-?con)/.test(hay) && !/racing wheel|handbrake|shifter|playseat|driving force|controller grip|silicone cover|silicone case|case for|charging grip/.test(hay)) {
     subcategory = 'Controllers';
     category = 'Controllers';
   }
@@ -79,13 +99,7 @@ function classify(title, type, productCategory) {
     subcategory = 'Accessories';
     category = 'Accessories';
   }
-  if (/gaming console|vr headset|console system/.test(hay) || /\b(ps5 slim|ps5 pro|playstation 5|playstation 4|nintendo switch|switch lite|quest)\b/.test(hay) && /console|edition|pro|slim|lite/.test(hay)) {
-    if (/gaming console|vr headset/i.test(type) || /playstation 5|playstation 4|nintendo switch|switch lite|quest 3/i.test(title)) {
-      subcategory = 'Consoles';
-      category = 'Consoles';
-    }
-  }
-  if (/headphones|headset/.test(hay) && !/vr headset/i.test(type)) {
+  if (/headphones|headset/.test(hay) && !/vr headset|virtual reality headset|mixed reality headset/i.test(`${type} ${title}`)) {
     subcategory = 'Accessories';
     category = 'Headsets';
   }

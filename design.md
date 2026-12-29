@@ -58,6 +58,7 @@ WhatsApp controls use the platform green `#25d366` (not a theme token).
 - **Shop by Category** tiles open that category’s shop page and hide the All Products / PlayStation / Xbox… filter bar. Other shop entry points (nav, mega menu, banners, footer) still show the category filter bar. Subcategory chips stay available.
 - Homepage featured products capped at **8** items.
 - Controllers showcase shows real controllers only (not racing gear).
+- Homepage **Games Section** and **Controllers Section** use larger product images on a white stage, with no green backdrop.
 
 ### Cart & checkout
 

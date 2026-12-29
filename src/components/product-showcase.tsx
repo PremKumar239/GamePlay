@@ -74,7 +74,6 @@ function Showcase({ title, filters, products, viewAll = false }: { title: string
           ))}
         </div>
         <div className="showcase-stage">
-          <div className="showcase-shape" aria-hidden="true" />
           {current ? (
             <div className="showcase-row">
               {previous ? <ProductSlide product={previous} place="side" onSelect={() => step(-1)} /> : <span className="showcase-spacer" />}

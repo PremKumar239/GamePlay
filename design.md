@@ -55,6 +55,7 @@ WhatsApp controls use the platform green `#25d366` (not a theme token).
 ### Catalog
 
 - Category tiles, product grid (4 columns desktop → 2 on mobile), cards with border, hover lift, wishlist heart, Add to Cart.
+- **Shop by Category** tiles open that category’s shop page and hide the All Products / PlayStation / Xbox… filter bar. Other shop entry points (nav, mega menu, banners, footer) still show the category filter bar. Subcategory chips stay available.
 - Homepage featured products capped at **8** items.
 - Controllers showcase shows real controllers only (not racing gear).
 

@@ -62,7 +62,8 @@ export const giftBrands: GiftBrand[] = [
 ];
 export const giftAmounts = [1500, 3000, 5000, 8000, 12000, 20000, 35000];
 
-export const shopSearch = (category = 'All', sub = '', q = '', deals = false) => ({ category, sub, q, deals });
+export const SHOP_FROM_CATEGORIES = 'shop-by-category';
+export const shopSearch = (category = 'All', sub = '', q = '', deals = false, from = '') => ({ category, sub, q, deals, from });
 export const money = (value: number) => `Rs. ${value.toLocaleString('en-PK')}`;
 export const getProduct = (id: number, source: Product[]) => source.find(product => product.id === id) ?? null;
 

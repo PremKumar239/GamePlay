@@ -9,6 +9,7 @@ export const Route = createFileRoute('/shop')({
     sub: typeof search['sub'] === 'string' ? search['sub'] : '',
     q: typeof search['q'] === 'string' ? search['q'] : '',
     deals: search['deals'] === true || search['deals'] === 'true',
+    from: typeof search['from'] === 'string' ? search['from'] : '',
   }),
   loader: () => fetchStorefrontBundle(),
   pendingComponent: StorefrontPending,
@@ -37,6 +38,7 @@ function ShopPage() {
       initialSub={search.sub}
       initialQuery={search.q}
       initialDeals={search.deals}
+      initialFrom={search.from}
     />
   );
 }

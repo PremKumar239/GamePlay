@@ -12,6 +12,7 @@ import {
   savePlacedOrder,
   loadPlacedOrder,
   shopSearch,
+  SHOP_FROM_CATEGORIES,
   whatsappTo,
   type CatalogGroup,
   type Product,
@@ -49,6 +50,14 @@ describe('Store contact helpers', () => {
     sub: 'Games',
     q: 'spiderman',
     deals: true,
+    from: '',
+  }));
+  it('marks shop searches that came from Shop by Category', () => expect(shopSearch('PlayStation', '', '', false, SHOP_FROM_CATEGORIES)).toEqual({
+    category: 'PlayStation',
+    sub: '',
+    q: '',
+    deals: false,
+    from: 'shop-by-category',
   }));
 });
 

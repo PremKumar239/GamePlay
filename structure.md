@@ -50,7 +50,7 @@ supabase/migrations/   # Historical SQL reference (app uses pg + db/postgres)
 | Path | File | Presentation |
 |------|------|----------------|
 | `/` | `index.tsx` | Storefront home |
-| `/shop` | `shop.tsx` | Shop + search: `category`, `sub`, `q`, `deals` |
+| `/shop` | `shop.tsx` | Shop + search: `category`, `sub`, `q`, `deals`, `from` |
 | `/product/$productId` | `product.$productId.tsx` | Product detail |
 | `/cart` | `cart.tsx` | Cart + checkout form |
 | `/thank-you` | `thank-you.tsx` | Post-order thank you (noindex) |

@@ -11,23 +11,9 @@ import giftBannerApple from '@/assets/gift-banner-apple.jpg';
 import giftBannerMix from '@/assets/gift-banner-mix.jpg';
 import giftBannerDepot from '@/assets/gift-banner-depot.jpg';
 import giftBannerSteam from '@/assets/gift-banner-steam.jpg';
-import promoPs5Lifestyle from '@/assets/promo/promo-ps5-lifestyle.jpg';
-import promoPlaystationCollection from '@/assets/promo/promo-playstation-collection.jpg';
-import promoPs4Consoles from '@/assets/promo/promo-ps4-consoles.jpg';
-import promoPlaystationGames from '@/assets/promo/promo-playstation-games.jpg';
-import promoXboxSeries from '@/assets/promo/promo-xbox-series.jpg';
-import promoXboxSeriesX from '@/assets/promo/promo-xbox-series-x.jpg';
-import promoXboxCollection from '@/assets/promo/promo-xbox-collection.jpg';
-import promoXboxPower from '@/assets/promo/promo-xbox-power.jpg';
-import promoDualsense from '@/assets/promo/promo-dualsense.jpg';
-import promoXboxControllers from '@/assets/promo/promo-xbox-controllers.jpg';
-import promoPs4Controllers from '@/assets/promo/promo-ps4-controllers.jpg';
-import promoNintendoSwitch from '@/assets/promo/promo-nintendo-switch.jpg';
-import promoGiftCards from '@/assets/promo/promo-gift-cards.jpg';
-import promoMetaQuest from '@/assets/promo/promo-meta-quest.jpg';
-import promoXboxGames from '@/assets/promo/promo-xbox-games.jpg';
-import promoPlaystationGamesLifestyle from '@/assets/promo/promo-playstation-games-lifestyle.jpg';
 import { HomeShowcases } from '@/components/product-showcase';
+import { brandBannerSlides, categoryBrandBanners, type CategoryBannerSlide } from '@/lib/category-banners';
+import { brandBannerSlideAt, CATEGORY_BANNER_INTERVAL_MS, pickRandomBannerIndex } from '@/lib/category-banner-sequence';
 import { flyToCart } from '@/lib/fly-to-cart';
 import { canPayCashOnDelivery, COD_LIMIT, formatCardExpiry, formatCardNumber, isValidCardCvv, isValidCardExpiry, isValidCardNumber, isValidEmail, isValidPhone, type CheckoutPayment } from '@/lib/checkout';
 import { ReviewsPanel, ReviewsTab } from '@/components/reviews-panel';
@@ -394,7 +380,7 @@ function WhatsHot({ products: picksSource }: { products: Product[] }) {
   const picks = [1, 2, 7].map(id => picksSource.find(p => p.id === id)).filter((p): p is Product => Boolean(p));
   return <section className="section store-container" aria-label="What's Hot"><SectionHeading title="What's Hot" /><div className="hot-grid">{picks.map(p => <article className="hot-card" key={p.id}><p className="hot-kicker">{p.category}</p><h3>{p.name}</h3><img src={p.image} alt={p.name} width={320} height={220} /><Button asChild variant="banner" size="sm" className="hot-pill"><Link to="/shop" search={shopSearch(p.group ?? p.category, p.subcategory ?? '')}>Shop from {money(p.price)}</Link></Button></article>)}</div></section>;
 }
-type BannerSlide = { image: string; alt: string; category: string; sub?: string; width?: number; height?: number };
+type BannerSlide = CategoryBannerSlide & { width?: number; height?: number };
 function BannerCarousel({ slides, className = 'hero' }: { slides: readonly BannerSlide[]; className?: string }) {
   const [slide, setSlide] = useState(0);
   useEffect(() => {
@@ -413,40 +399,21 @@ function Hero() {
     { image: homeBannerGta6, alt: 'Grand Theft Auto VI, coming 19 November 2026', category: 'Games', width: 1024, height: 384 },
   ]} />;
 }
-const categoryBannerSlots: readonly (readonly BannerSlide[])[] = [
-  [
-    { image: promoPs5Lifestyle, alt: 'PlayStation 5 consoles, controllers and games', category: 'PlayStation', sub: 'Consoles' },
-    { image: promoPlaystationCollection, alt: 'PlayStation collection — consoles, controllers and games', category: 'PlayStation' },
-    { image: promoPs4Consoles, alt: 'PlayStation 4 Slim and Pro consoles', category: 'PlayStation', sub: 'Consoles' },
-    { image: promoPlaystationGames, alt: 'PlayStation games — action, adventure and sports', category: 'PlayStation', sub: 'Games' },
-  ],
-  [
-    { image: promoXboxSeries, alt: 'Xbox Series X and S consoles', category: 'Xbox', sub: 'Consoles' },
-    { image: promoXboxSeriesX, alt: 'Xbox Series X and S next-gen consoles', category: 'Xbox', sub: 'Consoles' },
-    { image: promoXboxCollection, alt: 'Xbox collection — consoles, controllers and games', category: 'Xbox' },
-    { image: promoXboxPower, alt: 'Xbox Series X and S — power your dreams', category: 'Xbox', sub: 'Consoles' },
-  ],
-  [
-    { image: promoDualsense, alt: 'PlayStation 5 DualSense controllers', category: 'PlayStation', sub: 'Controllers' },
-    { image: promoXboxControllers, alt: 'Xbox wireless controllers', category: 'Xbox', sub: 'Controllers' },
-    { image: promoPs4Controllers, alt: 'PlayStation 4 DualShock 4 controllers', category: 'PlayStation', sub: 'Controllers' },
-    { image: promoNintendoSwitch, alt: 'Nintendo Switch consoles and games', category: 'Nintendo' },
-  ],
-  [
-    { image: promoGiftCards, alt: 'Digital gift cards — Steam, PSN, Xbox and Nintendo', category: 'Gift Cards' },
-    { image: promoMetaQuest, alt: 'Meta Quest and smart glasses', category: 'Meta' },
-    { image: promoXboxGames, alt: 'Xbox games and Game Pass titles', category: 'Xbox', sub: 'Games' },
-    { image: promoPlaystationGamesLifestyle, alt: 'PlayStation games — action, adventure and sports', category: 'PlayStation', sub: 'Games' },
-  ],
-];
 function CategoryBannerGrid() {
   const navigate = useNavigate();
+  const tickRef = useRef(0);
   const [tick, setTick] = useState(0);
+  const [randomIndexes, setRandomIndexes] = useState(() => categoryBrandBanners.map(() => 0));
   useEffect(() => {
-    const id = window.setInterval(() => setTick(current => current + 1), 3000);
+    const id = window.setInterval(() => {
+      const next = tickRef.current + 1;
+      tickRef.current = next;
+      if (next % 4 === 3) setRandomIndexes(categoryBrandBanners.map(group => pickRandomBannerIndex(group.randomPool.length)));
+      setTick(next);
+    }, CATEGORY_BANNER_INTERVAL_MS);
     return () => window.clearInterval(id);
   }, []);
-  const openBannerShop = (slide: BannerSlide) => {
+  const openBannerShop = (slide: CategoryBannerSlide) => {
     navigate({
       to: '/shop',
       hash: 'products',
@@ -456,18 +423,18 @@ function CategoryBannerGrid() {
   return (
     <section className="section category-banner-section scroll-reveal" aria-label="Featured categories">
       <div className="category-banner-grid">
-        {categoryBannerSlots.map((slides, slot) => {
-          const index = tick % slides.length;
-          const current = slides[index]!;
+        {categoryBrandBanners.map((group, slot) => {
+          const current = brandBannerSlideAt(group, tick, randomIndexes[slot] ?? 0);
+          const slides = brandBannerSlides(group).filter(slide => slide.image === group.console.image || slide.image === group.games.image || slide.image === group.controllers.image || slide.image === current.image);
           return (
-            <div key={slot} className="category-banner">
+            <div key={group.brand} className="category-banner">
               {slides.map((slide, slideIndex) => (
                 <img
                   key={slide.image}
                   src={slide.image}
                   alt=""
                   aria-hidden="true"
-                  className={`category-banner-image${slideIndex === index ? ' is-active' : ''}`}
+                  className={`category-banner-image${slide.image === current.image ? ' is-active' : ''}`}
                   width={960}
                   height={360}
                   loading={slot < 2 && slideIndex === 0 ? 'eager' : 'lazy'}

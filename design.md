@@ -49,7 +49,7 @@ WhatsApp controls use the platform green `#25d366` (not a theme token).
 ### Hero & banners
 
 - Home hero: **16/6** full-bleed carousel, crossfade slides every ~3s, optional arrows/dots.
-- **Category banner grid** (after Shop by Category): **2×2** tiles, **8/3** aspect, `object-fit: contain` so full promo art (left copy + right product) stays visible; each tile rotates every 3s and links to the matching shop filter.
+- **Category banner grid** (after Shop by Category): **2×2** tiles for PlayStation, Xbox, Nintendo, and Meta, **8/3** aspect, `object-fit: contain` so full promo art (left copy + right product) stays visible. Each brand tile rotates every 3s in the same order: console, games, controllers, then a random banner, then the group repeats. Tiles link to the matching shop filter.
 - Gift section uses a shorter carousel (**16/4**).
 
 ### Catalog

@@ -3,6 +3,11 @@ import "./lib/error-capture";
 import { handleApi } from "./lib/api-server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { logPaymentStartup } from "./config/payment.config";
+import { startPaymentReconciliation } from "./lib/payment-orders";
+
+logPaymentStartup();
+startPaymentReconciliation();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;

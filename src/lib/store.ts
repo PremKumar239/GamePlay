@@ -139,8 +139,19 @@ export async function placeEnquiry(input: {
   payment_method?: 'card' | 'cod' | 'whatsapp';
   items: { product_id: number; quantity: number }[];
 }) {
-  const result = await apiRequest<{ orderNumber: string }>('/api/enquiries', { method: 'POST', body: JSON.stringify(input) });
-  return result.orderNumber;
+  return apiRequest<{ orderNumber: string; checkoutToken: string }>('/api/enquiries', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function loadPaymentAvailability() {
+  const result = await apiRequest<{ enabled: boolean }>('/api/payment/public');
+  return Boolean(result.enabled);
+}
+
+export async function createOnlinePayment(orderNumber: string, checkoutToken: string) {
+  return apiRequest<{ formUrl: string }>('/api/payment/create', {
+    method: 'POST',
+    body: JSON.stringify({ orderNumber, checkoutToken }),
+  });
 }
 
 export async function placeContactMessage(name: string, email: string, phone: string, message: string) {
@@ -177,6 +188,7 @@ export type PlacedOrder = {
   payment: 'card' | 'cod';
   items: PlacedOrderLine[];
   total: number;
+  checkoutToken?: string;
 };
 
 const PLACED_ORDER_KEY = 'gp-last-order';
@@ -184,7 +196,7 @@ const PLACED_ORDER_KEY = 'gp-last-order';
 export function paymentLabel(payment: PlacedOrder['payment']) {
   return payment === 'cod'
     ? 'Cash on delivery'
-    : 'Card (pay when GAME PLAY confirms — card number was not sent on WhatsApp)';
+    : 'Pay Online (Card)';
 }
 
 export function orderWhatsAppText(order: PlacedOrder) {

@@ -32,7 +32,7 @@ export function OrdersPage() {
 
   return (
     <section>
-      <AdminHeader title="Orders" text="Customer enquiries saved from the shop. Payment stays unpaid until you mark it paid. No card payment is taken on the site." />
+      <AdminHeader title="Orders" text="Shop orders. Cash on delivery stays unpaid until you mark it paid. Card orders move to pending, then paid after Meezan Bank confirms payment." />
       {error && <AdminNotice>{error}</AdminNotice>}
       {notice && <AdminNotice tone="ok">{notice}</AdminNotice>}
       {orders.length === 0 ? <AdminEmpty>No orders yet. When a shopper adds their name and phone and taps Enquire on WhatsApp, the order is stored here.</AdminEmpty> : (

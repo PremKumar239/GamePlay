@@ -25,6 +25,12 @@ describe("App routing", () => {
     expect(router.matchRoutes("/thank-you").at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
+  it("matches the payment result pages", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/order-success").at(-1)?.routeId).not.toBe(rootRouteId);
+    expect(router.matchRoutes("/order-failed").at(-1)?.routeId).not.toBe(rootRouteId);
+  });
+
   it("matches the admin panel", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes("/admin").at(-1)?.routeId).not.toBe(rootRouteId);

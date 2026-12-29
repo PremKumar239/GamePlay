@@ -546,7 +546,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .admin-pill.is-pending,.admin-pill.is-unpaid { background:color-mix(in oklch, var(--rating) 28%, white); }
 .admin-pill.is-confirmed,.admin-pill.is-shipped { background:color-mix(in oklch, var(--chart-2) 22%, white); }
 .admin-pill.is-completed,.admin-pill.is-paid { background:color-mix(in oklch, var(--success) 20%, white); }
-.admin-pill.is-cancelled,.admin-pill.is-refunded { background:color-mix(in oklch, var(--destructive) 16%, white); }
+.admin-pill.is-cancelled,.admin-pill.is-refunded,.admin-pill.is-failed { background:color-mix(in oklch, var(--destructive) 16%, white); }
 .admin-menu { display:none; border:0; background:transparent; cursor:pointer; }
 .admin-backdrop { display:none; }
 @media (max-width:900px) {

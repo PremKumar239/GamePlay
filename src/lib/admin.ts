@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/http';
 
 export const orderStatuses = ['pending', 'confirmed', 'shipped', 'completed', 'cancelled'] as const;
-export const paymentStatuses = ['unpaid', 'paid', 'refunded'] as const;
+export const paymentStatuses = ['unpaid', 'pending', 'paid', 'failed', 'refunded'] as const;
 export type OrderStatus = (typeof orderStatuses)[number];
 export type PaymentStatus = (typeof paymentStatuses)[number];
 

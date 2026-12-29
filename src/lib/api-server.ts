@@ -6,6 +6,8 @@ import { db, query } from '@/lib/db';
 import type { AdminCategory, AdminContactMessage, AdminOrder, AdminProduct, MessageStatus, OrderStatus, PaymentStatus, ProductInput, StoreSettings, TaxPaymentMethod, TaxSettings } from '@/lib/admin';
 import { getStoreReviews } from '@/lib/google-reviews';
 import type { CatalogGroup, StoreFacts } from '@/lib/store';
+import { handlePaymentApi } from '@/lib/payment-api';
+import { ensurePaymentSchema, hashCheckoutToken, newCheckoutToken } from '@/lib/payment-orders';
 
 const COOKIE = 'gp_admin';
 const SESSION_HOURS = 12;
@@ -147,6 +149,9 @@ export async function handleApi(request: Request) {
 
   try {
     await ensureAdmin();
+    const paymentResponse = await handlePaymentApi(request);
+    if (paymentResponse) return paymentResponse;
+    if (path === '/api/enquiries' && method === 'POST') await ensurePaymentSchema();
 
     if (path === '/api/health' && method === 'GET') {
       await query('select 1');
@@ -221,10 +226,11 @@ export async function handleApi(request: Request) {
       const items = Array.isArray(body.items) ? body.items as { product_id: number; quantity: number }[] : [];
       if (!name || !phone || !email || !address || !city) return json({ error: 'Name, phone, email, address and city are required.' }, 400);
       if (!items.length || items.length > 30) return json({ error: 'Add between 1 and 30 products.' }, 400);
+      const checkoutToken = newCheckoutToken();
       const client = await db().connect();
       try {
         await client.query('begin');
-        const inserted = await client.query<{ id: number }>('insert into orders (order_number, customer_name, customer_phone, customer_email, customer_address, notes, status, payment_status, payment_method, total) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id', [`TMP-${randomBytes(8).toString('hex')}`, name, phone, email || null, [address, city].filter(Boolean).join(', ') || null, details || null, 'pending', 'unpaid', payment, 0]);
+        const inserted = await client.query<{ id: number }>('insert into orders (order_number, customer_name, customer_phone, customer_email, customer_address, notes, status, payment_status, payment_method, total, checkout_token_hash) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id', [`TMP-${randomBytes(8).toString('hex')}`, name, phone, email || null, [address, city].filter(Boolean).join(', ') || null, details || null, 'pending', 'unpaid', payment, 0, hashCheckoutToken(checkoutToken)]);
         const orderId = inserted.rows[0].id;
         const orderNumber = `GP-${String(orderId).padStart(5, '0')}`;
         let total = 0;
@@ -241,7 +247,7 @@ export async function handleApi(request: Request) {
         if (payment === 'cod' && total >= 25000) throw Object.assign(new Error('Cash on delivery is only available under Rs. 25,000.'), { status: 400 });
         await client.query('update orders set order_number = $1, total = $2 where id = $3', [orderNumber, total, orderId]);
         await client.query('commit');
-        return json({ orderNumber });
+        return json({ orderNumber, checkoutToken });
       } catch (error) {
         await client.query('rollback');
         throw error;

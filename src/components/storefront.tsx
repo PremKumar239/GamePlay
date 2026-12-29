@@ -15,9 +15,9 @@ import { HomeShowcases } from '@/components/product-showcase';
 import { brandBannerSlides, categoryBrandBanners, type CategoryBannerSlide } from '@/lib/category-banners';
 import { brandBannerSlideAt, CATEGORY_BANNER_INTERVAL_MS, pickRandomBannerIndex } from '@/lib/category-banner-sequence';
 import { flyToCart } from '@/lib/fly-to-cart';
-import { canPayCashOnDelivery, COD_LIMIT, formatCardExpiry, formatCardNumber, isValidCardCvv, isValidCardExpiry, isValidCardNumber, isValidEmail, isValidPhone, type CheckoutPayment } from '@/lib/checkout';
+import { canPayCashOnDelivery, COD_LIMIT, isValidEmail, isValidPhone, type CheckoutPayment } from '@/lib/checkout';
 import { ReviewsPanel, ReviewsTab } from '@/components/reviews-panel';
-import { giftAmounts, giftBrands, getProduct, money, filterProducts, orderWhatsAppText, paymentLabel, phoneLink, savePlacedOrder, shopSearch, SHOP_FROM_CATEGORIES, placeContactMessage, placeEnquiry, whatsappTo, type CatalogGroup, type PlacedOrder, type Product, type StoreFacts } from '@/lib/store';
+import { createOnlinePayment, giftAmounts, giftBrands, getProduct, loadPaymentAvailability, money, filterProducts, orderWhatsAppText, paymentLabel, phoneLink, savePlacedOrder, shopSearch, SHOP_FROM_CATEGORIES, placeContactMessage, placeEnquiry, whatsappTo, type CatalogGroup, type PlacedOrder, type Product, type StoreFacts } from '@/lib/store';
 import type { StorefrontBundle } from '@/lib/storefront-data';
 import { useShopping } from '@/components/shopping-context';
 
@@ -34,7 +34,7 @@ export function Storefront({
   productId,
 }: {
   data: StorefrontBundle;
-  page?: 'home' | 'shop' | 'contact' | 'categories' | 'about' | 'product' | 'cart' | 'thanks';
+  page?: 'home' | 'shop' | 'contact' | 'categories' | 'about' | 'product' | 'cart' | 'thanks' | 'pay-success' | 'pay-failed';
   initialCategory?: string;
   initialSub?: string;
   initialQuery?: string;
@@ -89,6 +89,8 @@ export function Storefront({
       {page === 'shop' && category === 'Gift Cards' && <GiftCards subcategory={subcategory} ask={askStore} flush />}{(page === 'home' || page === 'shop') && <section id="products" className="section store-container scroll-reveal">{page === 'shop' && <Breadcrumb category={category} subcategory={subcategory} />}<div className="section-heading"><h2>{wishOnly ? 'Your Wishlist' : page === 'shop' ? deals ? 'Special Offers' : category === 'All' ? 'Products' : subcategory ? `${category} ${subcategory}` : category : 'Featured Products'}</h2>{!hideCategoryFilters && <div className="catalog-tools"><Button variant={category === 'All' && !subcategory ? 'dark' : 'ghost'} size="sm" onClick={() => { if (page === 'shop') { navigate({ to: '/shop', search: shopSearch('All', '', query, deals) }); return; } setCategory('All'); setSubcategory(''); }}>All Products</Button>{groups.map(group => <Button key={group.name} variant={category === group.name ? 'dark' : 'ghost'} size="sm" onClick={() => { if (page === 'shop' || group.name === 'Gift Cards') { navigate({ to: '/shop', search: shopSearch(group.name, '', query, deals) }); return; } setCategory(group.name); setSubcategory(''); }}>{group.name}</Button>)}</div>}</div>{activeGroup && activeGroup.subcategories.length > 0 && <div className="catalog-tools sub-tools">{activeGroup.subcategories.map(sub => <Button key={sub} variant={subcategory === sub ? 'dark' : 'ghost'} size="sm" onClick={() => { const next = subcategory === sub ? '' : sub; if (page === 'shop') { navigate({ to: '/shop', search: categoryPageSearch(category, next, query, deals) }); return; } setSubcategory(next); }}>{sub}</Button>)}</div>}{page === 'shop' && <div className="mb-5 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{visible.length} products</span><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={deals} onChange={e => navigate({ to: '/shop', search: categoryPageSearch(category, subcategory, query, e.target.checked) })} /> Special offers only</label></div>}{wishOnly && <Button size="sm" variant="outline" className="mb-4" onClick={() => setWishOnly(false)}>Show all products <X /></Button>}{gridItems.length ? <div className="product-grid">{gridItems.map(p => <ProductCard key={p.id} product={p} saved={favorites.includes(p.id)} onFavorite={() => toggleFavorite(p.id)} onAdd={() => add(p.id)} />)}</div> : category === 'Gift Cards' ? <GiftSkus brand={subcategory} ask={askStore} /> : <div className="py-16 text-center text-muted-foreground"><Search className="mx-auto mb-4" /><h3 className="font-bold">No products in {subcategory ? `${category} ${subcategory}` : category === 'All' ? 'this view' : category} yet</h3><p className="mx-auto mt-2 max-w-md text-xs">Ask the store what is available, or browse the rest of the catalog.</p><Button variant="link" onClick={() => { setWishOnly(false); if (page === 'shop') { navigate({ to: '/shop', search: shopSearch() }); return; } setQuery(''); setCategory('All'); setSubcategory(''); setDeals(false); }}>Browse all products</Button></div>}<p className="mt-5 text-[10px] text-muted-foreground">Sample catalog & indicative prices. Contact the store to confirm current stock, specifications and pricing.</p>{page === 'home' && <div className="mt-6 text-center"><Button variant="outline" asChild><Link to="/shop" search={shopSearch()}>View All Products <ArrowRight /></Link></Button></div>}</section>}
       {page === 'cart' && <CartPage listed={listed} cart={cart} setCart={setCart} total={listedTotal} />}
       {page === 'thanks' && <ThankYouSection ask={askStore} />}
+      {page === 'pay-success' && <PaymentResultSection ask={askStore} kind="success" />}
+      {page === 'pay-failed' && <PaymentResultSection ask={askStore} kind="failed" />}
       {page === 'product' && <ProductDetail product={detail} saved={detail ? favorites.includes(detail.id) : false} onFavorite={() => detail && toggleFavorite(detail.id)} onAdd={() => detail && add(detail.id)} ask={askStore} />}
       {page === 'categories' && <CategoryDirectory groups={groups} />}
       {page === 'about' && <AboutSection facts={facts} reviewStats={reviewStats} />}
@@ -120,17 +122,19 @@ function CartPage({ listed, cart, setCart, total }: {
   const [details, setDetails] = useState('');
   const [payment, setPayment] = useState<CheckoutPayment>('cod');
   const [chosePay, setChosePay] = useState(false);
-  const [cardName, setCardName] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
+  const [onlinePay, setOnlinePay] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!codOk) setPayment('card');
-    else if (!chosePay) setPayment('cod');
-  }, [codOk, chosePay]);
+    void loadPaymentAvailability().then(setOnlinePay).catch(() => setOnlinePay(false));
+  }, []);
+
+  useEffect(() => {
+    if (!onlinePay && payment === 'card') setPayment(codOk ? 'cod' : 'card');
+    if (!codOk && onlinePay) setPayment('card');
+    else if (!chosePay && codOk) setPayment('cod');
+  }, [codOk, chosePay, onlinePay, payment]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -147,17 +151,17 @@ function CartPage({ listed, cart, setCart, total }: {
       setError(`Cash on delivery is only available under ${money(COD_LIMIT)}.`);
       return;
     }
-    if (payment === 'card' && (!cardName.trim() || !isValidCardNumber(cardNumber) || !isValidCardExpiry(cardExpiry) || !isValidCardCvv(cardCvv))) {
-      setError('Enter valid card name, number, expiry and CVV.');
+    if (payment === 'card' && !onlinePay) {
+      setError('Online payment is unavailable. Choose cash on delivery or contact the store.');
       return;
     }
     setError('');
     setBusy(true);
     try {
       const items = lines.map(line => ({ product_id: line.product.id, quantity: line.quantity }));
-      const orderNumber = await placeEnquiry({ name: name.trim(), phone: phone.trim(), email: email.trim(), address: address.trim(), city: city.trim(), details: details.trim(), payment_method: payment, items });
+      const saved = await placeEnquiry({ name: name.trim(), phone: phone.trim(), email: email.trim(), address: address.trim(), city: city.trim(), details: details.trim(), payment_method: payment, items });
       const placed: PlacedOrder = {
-        orderNumber,
+        orderNumber: saved.orderNumber,
         name: name.trim(),
         phone: phone.trim(),
         email: email.trim(),
@@ -167,14 +171,20 @@ function CartPage({ listed, cart, setCart, total }: {
         payment,
         items: lines.map(line => ({ name: line.product.name, quantity: line.quantity, price: line.product.price })),
         total,
+        checkoutToken: saved.checkoutToken,
       };
       savePlacedOrder(placed);
       setLastOrder(placed);
+      if (payment === 'card') {
+        const started = await createOnlinePayment(saved.orderNumber, saved.checkoutToken);
+        setCart({});
+        window.location.href = started.formUrl;
+        return;
+      }
       setCart({});
       void navigate({ to: '/thank-you' });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save the order.');
-    } finally {
       setBusy(false);
     }
   }
@@ -220,33 +230,25 @@ function CartPage({ listed, cart, setCart, total }: {
               <label>Details (optional)<textarea rows={3} value={details} onChange={event => setDetails(event.target.value)} placeholder="Delivery notes, landmark, preferred time" /></label>
               <fieldset className="cart-pay">
                 <legend>Payment</legend>
-                <label className={`cart-pay-option${payment === 'card' ? ' is-on' : ''}`}>
-                  <CreditCard size={16} />
-                  <span>Pay by card</span>
-                  <input type="radio" name="payment" checked={payment === 'card'} onChange={() => { setChosePay(true); setPayment('card'); }} />
-                </label>
+                {onlinePay && (
+                  <label className={`cart-pay-option${payment === 'card' ? ' is-on' : ''}`}>
+                    <CreditCard size={16} />
+                    <span>Pay Online (Card)</span>
+                    <input type="radio" name="payment" checked={payment === 'card'} onChange={() => { setChosePay(true); setPayment('card'); }} />
+                  </label>
+                )}
                 <label className={`cart-pay-option${payment === 'cod' ? ' is-on' : ''}${codOk ? '' : ' is-off'}`}>
                   <Wallet size={16} />
                   <span>Cash on delivery</span>
                   <input type="radio" name="payment" checked={payment === 'cod'} disabled={!codOk} onChange={() => { setChosePay(true); setPayment('cod'); }} />
                 </label>
                 {!codOk && <p className="cart-pay-note">Cash on delivery is only available under {money(COD_LIMIT)}.</p>}
+                {onlinePay && payment === 'card' && <p className="cart-pay-note">You will be redirected to Meezan Bank to enter your card. GAME PLAY never sees or stores the card number.</p>}
               </fieldset>
-              {payment === 'card' && (
-                <div className="card-fields">
-                  <p className="cart-pay-note">Enter your card to confirm this enquiry. GAME PLAY does not store the full card number.</p>
-                  <label>Name on card<input required={payment === 'card'} autoComplete="cc-name" value={cardName} onChange={event => setCardName(event.target.value)} /></label>
-                  <label>Card number<input required={payment === 'card'} inputMode="numeric" autoComplete="cc-number" value={cardNumber} onChange={event => setCardNumber(formatCardNumber(event.target.value))} placeholder="ACCT-000003" /></label>
-                  <div className="card-fields-row">
-                    <label>Expiry<input required={payment === 'card'} inputMode="numeric" autoComplete="cc-exp" value={cardExpiry} onChange={event => setCardExpiry(formatCardExpiry(event.target.value))} placeholder="MM/YY" /></label>
-                    <label>CVV<input required={payment === 'card'} inputMode="numeric" autoComplete="cc-csc" value={cardCvv} onChange={event => setCardCvv(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="123" /></label>
-                  </div>
-                </div>
-              )}
               {error && <p className="cart-form-error">{error}</p>}
-              <Button variant="shop" className="w-full" type="submit" disabled={busy}>{busy ? 'Placing order…' : 'Place order'}</Button>
+              <Button variant="shop" className="w-full" type="submit" disabled={busy}>{busy ? (payment === 'card' ? 'Redirecting to bank…' : 'Placing order…') : (payment === 'card' ? 'Pay Online' : 'Place order')}</Button>
             </form>
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">GAME PLAY confirms stock and the final amount before you pay. No payment is taken on this website.</p>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{onlinePay ? 'Cash on delivery stays unpaid until delivery. Card payments are confirmed by Meezan Bank before the order is marked paid.' : 'GAME PLAY confirms stock and the final amount before you pay. Online card payment is currently unavailable.'}</p>
             <Button variant="outline" className="mt-4 w-full" asChild><Link to="/shop" search={shopSearch()}>Continue Shopping</Link></Button>
           </aside>
         </div>
@@ -299,6 +301,71 @@ function ThankYouSection({ ask }: { ask: (text: string) => string }) {
           <h3 className="font-bold">No recent order to show.</h3>
           <p className="my-3 text-xs text-muted-foreground">Place an order from your cart, or keep browsing the shop.</p>
           <Button variant="shop" asChild><Link to="/shop" search={shopSearch()}>Continue Shopping <ArrowRight /></Link></Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PaymentResultSection({ ask, kind }: { ask: (text: string) => string; kind: 'success' | 'failed' }) {
+  const { lastOrder, orderReady } = useShopping();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [queryOrder, setQueryOrder] = useState('');
+  useEffect(() => {
+    setQueryOrder(new URLSearchParams(window.location.search).get('order') || '');
+  }, []);
+  const orderNumber = queryOrder || lastOrder?.orderNumber || '';
+  const paid = kind === 'success';
+
+  async function tryAgain() {
+    if (!lastOrder?.checkoutToken || !lastOrder.orderNumber) {
+      setError('Place the order again from your cart to retry payment.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const started = await createOnlinePayment(lastOrder.orderNumber, lastOrder.checkoutToken);
+      window.location.href = started.formUrl;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not restart payment.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="section store-container thank-you-page">
+      <nav className="crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span>{paid ? 'Payment successful' : 'Payment failed'}</span></nav>
+      <div className="section-heading"><h2>{paid ? 'Payment successful' : 'Payment failed'}</h2></div>
+      {!orderReady && !orderNumber ? (
+        <p className="thank-you-lead">Loading your order…</p>
+      ) : (
+        <div className="thank-you-card">
+          <p className="thank-you-kicker">{paid ? 'Paid' : 'Not paid'}</p>
+          <p className="thank-you-lead">
+            {orderNumber ? <>Order <strong>{orderNumber}</strong>. </> : null}
+            {paid ? 'Meezan Bank confirmed this payment. GAME PLAY will prepare the order.' : 'This payment was not completed. You can try again or contact the store.'}
+          </p>
+          {lastOrder && lastOrder.orderNumber === orderNumber && (
+            <dl className="thank-you-meta">
+              <div><dt>Name</dt><dd>{lastOrder.name}</dd></div>
+              <div><dt>Payment</dt><dd>{paymentLabel(lastOrder.payment)}</dd></div>
+              <div><dt>Status</dt><dd>{paid ? 'Paid' : 'Failed'}</dd></div>
+            </dl>
+          )}
+          {error && <p className="cart-form-error">{error}</p>}
+          <div className="thank-you-actions">
+            {!paid && <Button variant="shop" disabled={busy} onClick={() => void tryAgain()}>{busy ? 'Redirecting to bank…' : 'Try again'}</Button>}
+            {paid && lastOrder && lastOrder.orderNumber === orderNumber && (
+              <Button asChild variant="shop" className="thank-you-whatsapp">
+                <a href={ask(orderWhatsAppText(lastOrder))} target="_blank" rel="noreferrer"><MessageCircle /> Send Order Details via WhatsApp</a>
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link to="/shop" search={shopSearch()}>Continue Shopping</Link>
+            </Button>
+          </div>
         </div>
       )}
     </section>

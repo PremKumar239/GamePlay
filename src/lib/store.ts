@@ -159,3 +159,64 @@ export function filterProducts(category: string, query: string, deals = false, s
 
 export const cartTotal = (cart: Record<number, number>, source: Product[]) =>
   source.reduce((sum, p) => sum + p.price * (cart[p.id] ?? 0), 0);
+
+export type PlacedOrderLine = { name: string; quantity: number; price: number };
+export type PlacedOrder = {
+  orderNumber: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+  details: string;
+  payment: 'card' | 'cod';
+  items: PlacedOrderLine[];
+  total: number;
+};
+
+const PLACED_ORDER_KEY = 'gp-last-order';
+
+export function paymentLabel(payment: PlacedOrder['payment']) {
+  return payment === 'cod'
+    ? 'Cash on delivery'
+    : 'Card (pay when GAME PLAY confirms — card number was not sent on WhatsApp)';
+}
+
+export function orderWhatsAppText(order: PlacedOrder) {
+  return [
+    'Hi GAME PLAY! Here are my order details.',
+    `Order: ${order.orderNumber}`,
+    ...order.items.map(item => `${item.quantity} × ${item.name} (${money(item.price)}) = ${money(item.price * item.quantity)}`),
+    `Total: ${money(order.total)}`,
+    `Name: ${order.name}`,
+    `Phone: ${order.phone}`,
+    `Email: ${order.email}`,
+    `Address: ${order.address}`,
+    `City: ${order.city}`,
+    order.details ? `Details: ${order.details}` : '',
+    `Payment: ${paymentLabel(order.payment)}`,
+  ].filter(Boolean).join('\n');
+}
+
+function isPlacedOrder(value: unknown): value is PlacedOrder {
+  if (!value || typeof value !== 'object') return false;
+  const order = value as PlacedOrder;
+  return Boolean(order.orderNumber && order.name && order.phone && Array.isArray(order.items) && typeof order.total === 'number');
+}
+
+export function savePlacedOrder(order: PlacedOrder) {
+  if (typeof sessionStorage === 'undefined') return;
+  sessionStorage.setItem(PLACED_ORDER_KEY, JSON.stringify(order));
+}
+
+export function loadPlacedOrder(): PlacedOrder | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(PLACED_ORDER_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isPlacedOrder(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}

@@ -20,6 +20,11 @@ describe("App routing", () => {
     expect(router.matchRoutes("/cart").at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
+  it("matches the thank you page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/thank-you").at(-1)?.routeId).not.toBe(rootRouteId);
+  });
+
   it("matches the admin panel", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes("/admin").at(-1)?.routeId).not.toBe(rootRouteId);

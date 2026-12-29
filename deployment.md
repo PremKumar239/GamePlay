@@ -196,7 +196,7 @@ git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gamep
 
 ## Operational notes
 
-- Checkout creates **unpaid** enquiry orders; staff confirm stock/price on WhatsApp.
+- Checkout creates **unpaid** enquiry orders, then shows Thank You. Staff confirm stock/price after the customer sends details on WhatsApp.
 - Card fields on `/cart` are not stored and must not be logged or messaged.
 - COD is only available under **Rs. 25,000**.
 - Admin cookie: `gp_admin`, HMAC-signed, ~12 hours; first admin seeds from env when the table is empty.
@@ -209,7 +209,7 @@ git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gamep
 - [ ] Add **gameplaypakistan.com** and **www.gameplaypakistan.com** to the Caddy site block once DNS A records resolve; validate and reload Caddy
 - [ ] Set a **strong `ADMIN_PASSWORD`** on the VPS
 - [ ] Redeploy so the VPS runs current `main` (SSR loaders; no hardcoded demo catalogue). Live `/api/products` already returns the Shopify catalogue — an old Node build is what still paints the 8 demos on `/shop`.
-- [ ] Smoke-test live: shop, product page, admin, and a test order **under Rs. 25,000** that opens WhatsApp
+- [ ] Smoke-test live: shop, product page, admin, and a test order **under Rs. 25,000** that lands on Thank You, then WhatsApp and Continue Shopping
 - [ ] Set up backups: nightly database dump **and** a copy of `public/uploads`
 
 ## Database changes

@@ -6,7 +6,7 @@ Visual system and UI patterns for the **GAME PLAY** storefront (Bahria Town, Lah
 
 - Light-first, premium gaming shop — green primary accent on white surfaces, dark ink for nav and footer.
 - Brand-led layout: clear GAME PLAY lockup in the header, full-bleed hero, product photography as the main visual anchor.
-- Shared shell across home, shop, contact, about, categories, cart, and product pages so navigation and look stay consistent.
+- Shared shell across home, shop, contact, about, categories, cart, thank you, and product pages so navigation and look stay consistent.
 - Use original / generated assets under `src/assets/` (and store uploads), not unlicensed competitor media.
 
 ## Typography
@@ -63,7 +63,7 @@ WhatsApp controls use the platform green `#25d366` (not a theme token).
 - Full **`/cart`** page (no side drawer). Add to Cart flies the product image to the header cart target.
 - Checkout: name, phone, email, address, city, optional details; **card** or **COD under Rs. 25,000**.
 - Payment radios: compact, right-aligned; card fields are client-side only (not stored / not sent on WhatsApp).
-- Submit places a Postgres enquiry and opens WhatsApp — **no payment is taken on the site**.
+- Submit places a Postgres enquiry, then opens the **Thank You** page. The customer can **Send Order Details via WhatsApp** or **Continue Shopping**. WhatsApp is opened only when they choose that button. **No payment is taken on the site**. Card numbers are never stored or sent on WhatsApp.
 
 ### Reviews & contact
 

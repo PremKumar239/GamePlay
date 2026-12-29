@@ -7,7 +7,10 @@ import {
   mapProductRow,
   mailTo,
   money,
+  orderWhatsAppText,
   phoneLink,
+  savePlacedOrder,
+  loadPlacedOrder,
   shopSearch,
   whatsappTo,
   type CatalogGroup,
@@ -134,5 +137,40 @@ describe('Product row mapping and detail enrichment', () => {
     expect(getProduct(1, enriched.products)?.description).toBe('Official PS5 console stocked in Bahria Town.');
     expect(getProduct(2, enriched.products)?.description).toBeUndefined();
     expect(withEnrichedProduct(bundle, null)).toBe(bundle);
+  });
+});
+
+describe('Placed order WhatsApp text', () => {
+  const order = {
+    orderNumber: 'GP-00012',
+    name: 'Ali Khan',
+    phone: '03235551600',
+    email: 'ali@example.com',
+    address: 'House 1',
+    city: 'Lahore',
+    details: 'Call on arrival',
+    payment: 'cod' as const,
+    items: [{ name: 'DualSense Wireless Controller — White', quantity: 2, price: 16999 }],
+    total: 33998,
+  };
+
+  it('includes the order number, products, quantities, prices and customer details', () => {
+    const text = orderWhatsAppText(order);
+    expect(text).toContain('Order: GP-00012');
+    expect(text).toContain('2 × DualSense Wireless Controller — White (Rs. 16,999) = Rs. 33,998');
+    expect(text).toContain('Total: Rs. 33,998');
+    expect(text).toContain('Name: Ali Khan');
+    expect(text).toContain('Phone: 03235551600');
+    expect(text).toContain('Email: ali@example.com');
+    expect(text).toContain('Address: House 1');
+    expect(text).toContain('City: Lahore');
+    expect(text).toContain('Details: Call on arrival');
+    expect(text).toContain('Payment: Cash on delivery');
+    expect(text).not.toMatch(/\d{13,16}/);
+  });
+
+  it('round-trips the last placed order in session storage', () => {
+    savePlacedOrder(order);
+    expect(loadPlacedOrder()).toEqual(order);
   });
 });

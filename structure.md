@@ -53,6 +53,7 @@ supabase/migrations/   # Historical SQL reference (app uses pg + db/postgres)
 | `/shop` | `shop.tsx` | Shop + search: `category`, `sub`, `q`, `deals` |
 | `/product/$productId` | `product.$productId.tsx` | Product detail |
 | `/cart` | `cart.tsx` | Cart + checkout form |
+| `/thank-you` | `thank-you.tsx` | Post-order thank you (noindex) |
 | `/categories` | `categories.tsx` | Category directory |
 | `/about` | `about.tsx` | About |
 | `/contact` | `contact.tsx` | Contact |
@@ -78,7 +79,9 @@ Single presentation layer for header, nav, mega menu, home sections, shop grid, 
 - `cart`: `Record<productId, quantity>`
 - `favorites`: wishlist ids
 - `wishOnly`: filter toggle  
-Survives in-app navigation for the session; cleared on full reload. Does **not** hold products or catalog.
+- `lastOrder`: snapshot of the most recently placed order (also kept in `sessionStorage` so `/thank-you` can reload in the same tab)
+
+Cart and wishlist survive in-app navigation for the session and clear on full reload. `lastOrder` survives a same-tab reload so the customer can still send WhatsApp details. The provider does **not** hold products or catalog.
 
 ### `lib/store.ts`
 
@@ -138,7 +141,7 @@ flowchart LR
 1. Storefront leaf routes load the bundle in the **TanStack route loader** so SSR can send real products/catalog/settings/reviews before first paint.
 2. While the loader is pending on client navigations, **skeletons** show. On failure, **error + retry** — never sample store data.
 3. Add to Cart updates context and may run `flyToCart`.
-4. Cart submit → `POST /api/enquiries` → `orders` / `order_items` → WhatsApp message (no card number).
+4. Cart submit → `POST /api/enquiries` → `orders` / `order_items` → redirect to `/thank-you`. The customer can then send the order details (order number, products, quantities, prices, contact info) on WhatsApp, or continue shopping. Card numbers are never included.
 5. Admin product/stock mutations invalidate the public products cache so the storefront sees fresh stock and catalogue.
 
 ## Database

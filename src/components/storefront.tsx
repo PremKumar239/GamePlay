@@ -31,7 +31,7 @@ import { HomeShowcases } from '@/components/product-showcase';
 import { flyToCart } from '@/lib/fly-to-cart';
 import { canPayCashOnDelivery, COD_LIMIT, formatCardExpiry, formatCardNumber, isValidCardCvv, isValidCardExpiry, isValidCardNumber, isValidEmail, isValidPhone, type CheckoutPayment } from '@/lib/checkout';
 import { ReviewsPanel, ReviewsTab } from '@/components/reviews-panel';
-import { giftAmounts, giftBrands, getProduct, money, filterProducts, phoneLink, shopSearch, placeContactMessage, placeEnquiry, whatsappTo, type CatalogGroup, type Product, type StoreFacts } from '@/lib/store';
+import { giftAmounts, giftBrands, getProduct, money, filterProducts, orderWhatsAppText, paymentLabel, phoneLink, savePlacedOrder, shopSearch, placeContactMessage, placeEnquiry, whatsappTo, type CatalogGroup, type PlacedOrder, type Product, type StoreFacts } from '@/lib/store';
 import type { StorefrontBundle } from '@/lib/storefront-data';
 import { useShopping } from '@/components/shopping-context';
 
@@ -47,7 +47,7 @@ export function Storefront({
   productId,
 }: {
   data: StorefrontBundle;
-  page?: 'home' | 'shop' | 'contact' | 'categories' | 'about' | 'product' | 'cart';
+  page?: 'home' | 'shop' | 'contact' | 'categories' | 'about' | 'product' | 'cart' | 'thanks';
   initialCategory?: string;
   initialSub?: string;
   initialQuery?: string;
@@ -96,12 +96,13 @@ export function Storefront({
     <main>
       {page === 'home' && <><div className="store-container home-top"><Hero /><Benefits /><section className="section scroll-reveal"><SectionHeading title="Shop by Category" link="Explore all categories" to="/categories" /><div className="category-grid">{groups.map(c => <Link key={c.name} to="/shop" search={shopSearch(c.name)} className="category-tile">{c.image ? <img src={c.image} alt="" width={180} height={100} loading="lazy" /> : <span className="catalog-mark">{c.name.slice(0, 1)}</span>}<strong>{c.name}</strong><span>{c.label}</span></Link>)}</div></section><CategoryBannerGrid /></div><HomeShowcases products={listed} /><GiftCards ask={askStore} /><WhatsHot products={listed} /></>}
       {page === 'shop' && category === 'Gift Cards' && <GiftCards subcategory={subcategory} ask={askStore} flush />}{(page === 'home' || page === 'shop') && <section id="products" className="section store-container scroll-reveal">{page === 'shop' && <Breadcrumb category={category} subcategory={subcategory} />}<div className="section-heading"><h2>{wishOnly ? 'Your Wishlist' : page === 'shop' ? deals ? 'Special Offers' : category === 'All' ? 'Products' : subcategory ? `${category} ${subcategory}` : category : 'Featured Products'}</h2><div className="catalog-tools"><Button variant={category === 'All' && !subcategory ? 'dark' : 'ghost'} size="sm" onClick={() => { if (page === 'shop') { navigate({ to: '/shop', search: shopSearch('All', '', query, deals) }); return; } setCategory('All'); setSubcategory(''); }}>All Products</Button>{groups.map(group => <Button key={group.name} variant={category === group.name ? 'dark' : 'ghost'} size="sm" onClick={() => { if (page === 'shop' || group.name === 'Gift Cards') { navigate({ to: '/shop', search: shopSearch(group.name, '', query, deals) }); return; } setCategory(group.name); setSubcategory(''); }}>{group.name}</Button>)}</div></div>{activeGroup && activeGroup.subcategories.length > 0 && <div className="catalog-tools sub-tools">{activeGroup.subcategories.map(sub => <Button key={sub} variant={subcategory === sub ? 'dark' : 'ghost'} size="sm" onClick={() => { const next = subcategory === sub ? '' : sub; if (page === 'shop') { navigate({ to: '/shop', search: shopSearch(category, next, query, deals) }); return; } setSubcategory(next); }}>{sub}</Button>)}</div>}{page === 'shop' && <div className="mb-5 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{visible.length} products</span><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={deals} onChange={e => navigate({ to: '/shop', search: shopSearch(category, subcategory, query, e.target.checked) })} /> Special offers only</label></div>}{wishOnly && <Button size="sm" variant="outline" className="mb-4" onClick={() => setWishOnly(false)}>Show all products <X /></Button>}{gridItems.length ? <div className="product-grid">{gridItems.map(p => <ProductCard key={p.id} product={p} saved={favorites.includes(p.id)} onFavorite={() => toggleFavorite(p.id)} onAdd={() => add(p.id)} />)}</div> : category === 'Gift Cards' ? <GiftSkus brand={subcategory} ask={askStore} /> : <div className="py-16 text-center text-muted-foreground"><Search className="mx-auto mb-4" /><h3 className="font-bold">No products in {subcategory ? `${category} ${subcategory}` : category === 'All' ? 'this view' : category} yet</h3><p className="mx-auto mt-2 max-w-md text-xs">Ask the store what is available, or browse the rest of the catalog.</p><Button variant="link" onClick={() => { setWishOnly(false); if (page === 'shop') { navigate({ to: '/shop', search: shopSearch() }); return; } setQuery(''); setCategory('All'); setSubcategory(''); setDeals(false); }}>Browse all products</Button></div>}<p className="mt-5 text-[10px] text-muted-foreground">Sample catalog & indicative prices. Contact the store to confirm current stock, specifications and pricing.</p>{page === 'home' && <div className="mt-6 text-center"><Button variant="outline" asChild><Link to="/shop" search={shopSearch()}>View All Products <ArrowRight /></Link></Button></div>}</section>}
-      {page === 'cart' && <CartPage listed={listed} cart={cart} setCart={setCart} total={listedTotal} ask={askStore} />}
+      {page === 'cart' && <CartPage listed={listed} cart={cart} setCart={setCart} total={listedTotal} />}
+      {page === 'thanks' && <ThankYouSection ask={askStore} />}
       {page === 'product' && <ProductDetail product={detail} saved={detail ? favorites.includes(detail.id) : false} onFavorite={() => detail && toggleFavorite(detail.id)} onAdd={() => detail && add(detail.id)} ask={askStore} />}
       {page === 'categories' && <CategoryDirectory groups={groups} />}
       {page === 'about' && <AboutSection facts={facts} reviewStats={reviewStats} />}
       {page === 'home' && <div className="store-container"><div className="brand-band"><span>PlayStation.</span><span className="italic">XBOX</span><span>NINTENDO</span><span className="font-sans text-xl">logitech G</span><span>HYPERX</span><span>RAZER</span></div></div>}
-      {page !== 'cart' && <ContactSection full={page === 'contact'} facts={facts} directions={directions} ask={askStore} onOpenReviews={() => setReviewsOpen(true)} reviewStats={reviewStats} />}
+      {page !== 'cart' && page !== 'thanks' && <ContactSection full={page === 'contact'} facts={facts} directions={directions} ask={askStore} onOpenReviews={() => setReviewsOpen(true)} reviewStats={reviewStats} />}
     </main>
     <Footer groups={groups} facts={facts} directions={directions} ask={askStore} onOpenReviews={() => setReviewsOpen(true)} />
     {!reviewsOpen && <ReviewsTab onOpen={() => setReviewsOpen(true)} />}
@@ -110,13 +111,14 @@ export function Storefront({
   </>;
 }
 
-function CartPage({ listed, cart, setCart, total, ask }: {
+function CartPage({ listed, cart, setCart, total }: {
   listed: Product[];
   cart: Record<number, number>;
   setCart: Dispatch<SetStateAction<Record<number, number>>>;
   total: number;
-  ask: (text: string) => string;
 }) {
+  const navigate = useNavigate();
+  const { setLastOrder } = useShopping();
   const count = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
   const codOk = canPayCashOnDelivery(total);
   const [name, setName] = useState('');
@@ -162,21 +164,23 @@ function CartPage({ listed, cart, setCart, total, ask }: {
     setBusy(true);
     try {
       const items = lines.map(line => ({ product_id: line.product.id, quantity: line.quantity }));
-      await placeEnquiry({ name: name.trim(), phone: phone.trim(), email: email.trim(), address: address.trim(), city: city.trim(), details: details.trim(), payment_method: payment, items });
-      const text = [
-        'Hi GAME PLAY! I would like to place this order.',
-        ...lines.map(line => `${line.quantity} × ${line.product.name} (${money(line.product.price)})`),
-        `Total: ${money(total)}`,
-        `Name: ${name.trim()}`,
-        `Phone: ${phone.trim()}`,
-        `Email: ${email.trim()}`,
-        `Address: ${address.trim()}`,
-        `City: ${city.trim()}`,
-        details.trim() ? `Details: ${details.trim()}` : '',
-        `Payment: ${payment === 'cod' ? 'Cash on delivery' : 'Card (pay when GAME PLAY confirms — card number was not sent on WhatsApp)'}`,
-      ].filter(Boolean).join('\n');
-      window.open(ask(text), '_blank', 'noopener,noreferrer');
+      const orderNumber = await placeEnquiry({ name: name.trim(), phone: phone.trim(), email: email.trim(), address: address.trim(), city: city.trim(), details: details.trim(), payment_method: payment, items });
+      const placed: PlacedOrder = {
+        orderNumber,
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        details: details.trim(),
+        payment,
+        items: lines.map(line => ({ name: line.product.name, quantity: line.quantity, price: line.product.price })),
+        total,
+      };
+      savePlacedOrder(placed);
+      setLastOrder(placed);
       setCart({});
+      void navigate({ to: '/thank-you' });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save the order.');
     } finally {
@@ -254,6 +258,56 @@ function CartPage({ listed, cart, setCart, total, ask }: {
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">GAME PLAY confirms stock and the final amount before you pay. No payment is taken on this website.</p>
             <Button variant="outline" className="mt-4 w-full" asChild><Link to="/shop" search={shopSearch()}>Continue Shopping</Link></Button>
           </aside>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ThankYouSection({ ask }: { ask: (text: string) => string }) {
+  const { lastOrder, orderReady } = useShopping();
+  return (
+    <section className="section store-container thank-you-page">
+      <nav className="crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span>Thank You</span></nav>
+      <div className="section-heading"><h2>Thank You</h2></div>
+      {!orderReady && !lastOrder ? (
+        <p className="thank-you-lead">Loading your order…</p>
+      ) : lastOrder ? (
+        <div className="thank-you-card">
+          <p className="thank-you-kicker">Order placed</p>
+          <p className="thank-you-lead">Your order <strong>{lastOrder.orderNumber}</strong> is saved. GAME PLAY will confirm stock and the final amount before you pay. No payment is taken on this website.</p>
+          <dl className="thank-you-meta">
+            <div><dt>Name</dt><dd>{lastOrder.name}</dd></div>
+            <div><dt>Phone</dt><dd>{lastOrder.phone}</dd></div>
+            <div><dt>Email</dt><dd>{lastOrder.email}</dd></div>
+            <div><dt>Address</dt><dd>{lastOrder.address}, {lastOrder.city}</dd></div>
+            {lastOrder.details && <div><dt>Details</dt><dd>{lastOrder.details}</dd></div>}
+            <div><dt>Payment</dt><dd>{paymentLabel(lastOrder.payment)}</dd></div>
+          </dl>
+          <ul className="thank-you-lines">
+            {lastOrder.items.map((item, index) => (
+              <li key={`${item.name}-${index}`}>
+                <span>{item.quantity} × {item.name}</span>
+                <span>{money(item.price * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="thank-you-total"><span>Estimated total</span><strong>{money(lastOrder.total)}</strong></div>
+          <div className="thank-you-actions">
+            <Button asChild variant="shop" className="thank-you-whatsapp">
+              <a href={ask(orderWhatsAppText(lastOrder))} target="_blank" rel="noreferrer"><MessageCircle /> Send Order Details via WhatsApp</a>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/shop" search={shopSearch()}>Continue Shopping</Link>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="py-16 text-center">
+          <ShoppingBag className="mx-auto mb-4 text-muted-foreground" size={40} />
+          <h3 className="font-bold">No recent order to show.</h3>
+          <p className="my-3 text-xs text-muted-foreground">Place an order from your cart, or keep browsing the shop.</p>
+          <Button variant="shop" asChild><Link to="/shop" search={shopSearch()}>Continue Shopping <ArrowRight /></Link></Button>
         </div>
       )}
     </section>

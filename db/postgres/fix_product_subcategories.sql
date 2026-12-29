@@ -55,6 +55,23 @@ where coalesce(group_name, '') in ('PlayStation', 'Xbox', 'Nintendo')
   and name !~* 'nintendo switch 2 —'
   and name !~* '(controller|dualsense|dualshock|joy-?con|camera|remote|headset|vr headset)';
 
+-- Accessories that were stored as Games (covers, disc drives, cases).
+update products
+set subcategory = 'Accessories',
+    category = 'Accessories'
+where subcategory = 'Games'
+  and name ~* '(console covers?|faceplates?|disc drive|storage case|crystal case|travel bag)'
+  and name !~* '(undercover|rally)';
+
+-- Games that were stored as Accessories, including titles ending in PS4/PS5.
+update products
+set subcategory = 'Games',
+    category = 'Games'
+where subcategory = 'Accessories'
+  and coalesce(group_name, '') in ('PlayStation', 'Xbox', 'Nintendo')
+  and name ~* '(playstation[[:space:]]*[45]|\mps[45]\M|nintendo switch|\mxbox\M)'
+  and name !~* '(headset|earbuds|controller|dualsense|dualshock|stand|cover|faceplate|disc drive|hub|dock|ssd|bag|adapter|remote|camera|wheel|shifter|handbrake|charger|charging|case|sleeve|portal|mount|sd card|micro sd|simulator|chair)';
+
 -- Anything still tagged Consoles that is not console hardware is an accessory.
 update products
 set subcategory = 'Accessories',

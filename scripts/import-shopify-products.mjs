@@ -82,12 +82,13 @@ function classify(title, type, productCategory) {
     /nintendo switch lite|nintendo switch.*oled|nintendo switch 2\s*[—–-]|vr headset|virtual reality headset|mixed reality headset|playstation vr2/.test(titleHay)
     || !/(controller|dualsense|dualshock|joy-?con|camera|remote|carrying case|travel bag|faceplate|cover|stand)/.test(titleHay)
   );
-  const isGameTitle = /[-–—]\s*(playstation\s*[45]|nintendo switch)|for nintendo switch|\(original game\)/i.test(title)
+  const isAccessoryTitle = /(console covers?|faceplates?|disc drive|storage case|crystal case|travel bag|headset|earbuds|sd card|micro sd|usb hub|dock|stand|adapter|ssd|charger|charging|sleeve|portal|mount|racing wheel|shifter|handbrake|simulator|chair|camera|remote)/i.test(title);
+  const isGameTitle = /[-–—]\s*(playstation\s*[45]|nintendo switch)|for nintendo switch|\(original game\)|\b(ps[45]|playstation\s*[45])\b/i.test(title)
     || /dvd game|nintendo games|physical game|video game software|video game/.test(hay);
   if (isConsoleHardware) {
     subcategory = 'Consoles';
     category = 'Consoles';
-  } else if (isGameTitle && !/accessor|controller|console|headset|wheel/.test(type.toLowerCase())) {
+  } else if (!isAccessoryTitle && isGameTitle && !/accessor|controller|console|headset|wheel/.test(type.toLowerCase())) {
     subcategory = 'Games';
     category = 'Games';
   }

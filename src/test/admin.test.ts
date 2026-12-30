@@ -15,6 +15,7 @@ function order(partial: Partial<AdminOrder> & Pick<AdminOrder, 'id' | 'status' |
     customer_address: null,
     notes: null,
     payment_method: 'whatsapp',
+    gateway_order_id: null,
     created_at: '2026-10-18T00:00:00Z',
     items: [],
     ...partial,

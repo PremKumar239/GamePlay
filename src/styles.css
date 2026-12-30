@@ -543,7 +543,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .admin-detail-grid p { margin:0; font-size:13px; }
 .admin-detail-grid span { display:block; color:var(--muted-foreground); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
 .admin-pill { display:inline-flex; width:max-content; padding:3px 8px; border-radius:99px; background:var(--muted); font-size:11px; font-weight:800; text-transform:capitalize; }
-.admin-pill.is-pending,.admin-pill.is-unpaid { background:color-mix(in oklch, var(--rating) 28%, white); }
+.admin-pill.is-pending,.admin-pill.is-unpaid,.admin-pill.is-needs_review { background:color-mix(in oklch, var(--rating) 28%, white); }
 .admin-pill.is-confirmed,.admin-pill.is-shipped { background:color-mix(in oklch, var(--chart-2) 22%, white); }
 .admin-pill.is-completed,.admin-pill.is-paid { background:color-mix(in oklch, var(--success) 20%, white); }
 .admin-pill.is-cancelled,.admin-pill.is-refunded,.admin-pill.is-failed { background:color-mix(in oklch, var(--destructive) 16%, white); }

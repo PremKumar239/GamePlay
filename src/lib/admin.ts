@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/http';
 
 export const orderStatuses = ['pending', 'confirmed', 'shipped', 'completed', 'cancelled'] as const;
-export const paymentStatuses = ['unpaid', 'pending', 'paid', 'failed', 'refunded'] as const;
+export const paymentStatuses = ['unpaid', 'pending', 'paid', 'failed', 'needs_review', 'refunded'] as const;
 export type OrderStatus = (typeof orderStatuses)[number];
 export type PaymentStatus = (typeof paymentStatuses)[number];
 
@@ -56,6 +56,7 @@ export type AdminOrder = {
   status: OrderStatus;
   payment_status: PaymentStatus;
   payment_method: string;
+  gateway_order_id: string | null;
   total: number;
   created_at: string;
   items: AdminOrderItem[];

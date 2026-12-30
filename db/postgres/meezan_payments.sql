@@ -4,7 +4,7 @@
 alter table public.orders drop constraint if exists orders_payment_status_check;
 alter table public.orders
   add constraint orders_payment_status_check
-  check (payment_status in ('unpaid', 'pending', 'paid', 'failed', 'refunded'));
+  check (payment_status in ('unpaid', 'pending', 'paid', 'failed', 'needs_review', 'refunded'));
 
 alter table public.orders add column if not exists gateway_order_id text;
 alter table public.orders add column if not exists gateway_order_number text;

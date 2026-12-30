@@ -1,8 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type pg from 'pg';
 import { db, query } from '@/lib/db';
-import { isFailedOrderStatus, isPaidOrderStatus, loadPaymentConfig } from '@/config/payment.config';
-import { getOrderStatus, paymentMatchesOrder, type MeezanStatusResponse } from '@/services/meezanPayment.service';
+import { loadPaymentConfig, toMinorUnits } from '@/config/payment.config';
+import { decidePaymentOutcome } from '@/lib/payment-decision';
+import { getOrderStatus, type MeezanStatusResponse } from '@/services/meezanPayment.service';
 
 export type PayableOrder = {
   id: number;
@@ -37,7 +38,7 @@ export function ensurePaymentSchema() {
   if (!schemaReady) {
     schemaReady = (async () => {
       await query(`alter table public.orders drop constraint if exists orders_payment_status_check`);
-      await query(`alter table public.orders add constraint orders_payment_status_check check (payment_status in ('unpaid', 'pending', 'paid', 'failed', 'refunded'))`);
+      await query(`alter table public.orders add constraint orders_payment_status_check check (payment_status in ('unpaid', 'pending', 'paid', 'failed', 'needs_review', 'refunded'))`);
       await query(`alter table public.orders add column if not exists gateway_order_id text`);
       await query(`alter table public.orders add column if not exists gateway_order_number text`);
       await query(`alter table public.orders add column if not exists paid_at timestamptz`);
@@ -81,7 +82,7 @@ export async function saveGatewayAttempt(orderId: number, gatewayOrderId: string
   await query(
     `update orders
      set gateway_order_id = $1, gateway_order_number = $2, payment_status = 'pending', payment_method = 'card', payment_started_at = now()
-     where id = $3 and payment_status <> 'paid'`,
+     where id = $3 and payment_status not in ('paid', 'needs_review')`,
     [gatewayOrderId, gatewayOrderNumber, orderId],
   );
 }
@@ -107,7 +108,7 @@ export async function markOrderPaid(orderId: number) {
     const updated = await client.query<{ id: number }>(
       `update orders
        set payment_status = 'paid', paid_at = coalesce(paid_at, now()), status = case when status = 'pending' then 'confirmed' else status end
-       where id = $1 and payment_status <> 'paid'
+       where id = $1 and payment_status = 'pending'
        returning id`,
       [orderId],
     );
@@ -138,6 +139,14 @@ export async function markOrderFailed(orderId: number) {
   return { changed: (result.rowCount ?? 0) > 0 };
 }
 
+export async function markOrderNeedsReview(orderId: number) {
+  const result = await query(
+    `update orders set payment_status = 'needs_review' where id = $1 and payment_status = 'pending'`,
+    [orderId],
+  );
+  return { changed: (result.rowCount ?? 0) > 0 };
+}
+
 export async function markConfirmationSent(orderId: number) {
   const result = await query(
     `update orders set confirmation_sent_at = now() where id = $1 and payment_status = 'paid' and confirmation_sent_at is null returning id`,
@@ -148,21 +157,30 @@ export async function markConfirmationSent(orderId: number) {
 
 export async function applyGatewayStatus(order: PayableOrder, status: MeezanStatusResponse) {
   const config = loadPaymentConfig();
-  if (order.payment_status === 'paid') return 'paid' as const;
-  if (paymentMatchesOrder(status, order.total, config.currencyCode)) {
+  const decision = decidePaymentOutcome(order.payment_status, status, order.total, config.currencyCode);
+  if (decision === 'unchanged') {
+    if (order.payment_status === 'paid') return 'paid' as const;
+    if (order.payment_status === 'needs_review') return 'needs_review' as const;
+    return 'pending' as const;
+  }
+  if (decision === 'paid') {
     await markOrderPaid(order.id);
     await markConfirmationSent(order.id);
     return 'paid' as const;
   }
-  if (isPaidOrderStatus(status.orderStatus)) {
-    console.error('Meezan paid status did not match order amount/currency', {
+  if (decision === 'needs_review') {
+    console.error('Meezan payment needs review: orderStatus is paid but amount or currency does not match', {
+      gatewayOrderId: order.gateway_order_id,
       orderNumber: order.order_number,
+      expectedAmountMinor: toMinorUnits(order.total),
       gatewayAmount: status.amount,
+      expectedCurrency: config.currencyCode,
       gatewayCurrency: status.currency,
     });
-    return 'pending' as const;
+    await markOrderNeedsReview(order.id);
+    return 'needs_review' as const;
   }
-  if (isFailedOrderStatus(status.orderStatus)) {
+  if (decision === 'failed') {
     await markOrderFailed(order.id);
     return 'failed' as const;
   }
@@ -195,32 +213,38 @@ export async function reconcilePendingPayments() {
   const config = loadPaymentConfig();
   if (!config.enabled) return;
   await ensurePaymentSchema();
-  const lock = await query<{ locked: boolean }>('select pg_try_advisory_lock($1) as locked', [RECONCILE_LOCK_KEY]);
-  if (!lock.rows[0]?.locked) return;
+  /** Advisory locks are session-scoped, so hold one pooled client for the whole job. */
+  const client = await db().connect();
   try {
-    const pending = await query<PayableOrder & { payment_started_at: Date | null; created_at: Date }>(
-      `select id, order_number, total, payment_status, payment_method, gateway_order_id, gateway_order_number, checkout_token_hash, customer_email, payment_started_at, created_at
-       from orders
-       where payment_status = 'pending' and gateway_order_id is not null
-         and coalesce(payment_started_at, created_at) < now() - interval '15 minutes'`,
-    );
-    for (const row of pending.rows) {
-      const order = { ...row, id: Number(row.id), total: Number(row.total) };
-      try {
-        const status = await getOrderStatus(order.gateway_order_id ? { orderId: order.gateway_order_id } : { orderNumber: order.gateway_order_number ?? '' });
-        const outcome = await applyGatewayStatus(order, status);
-        const started = new Date(row.payment_started_at ?? row.created_at).getTime();
-        if (outcome === 'pending' && Date.now() - started >= EXPIRE_AFTER_MS) {
-          await markOrderFailed(order.id);
+    const lock = await client.query<{ locked: boolean }>('select pg_try_advisory_lock($1) as locked', [RECONCILE_LOCK_KEY]);
+    if (!lock.rows[0]?.locked) return;
+    try {
+      const pending = await client.query<PayableOrder & { payment_started_at: Date | null; created_at: Date }>(
+        `select id, order_number, total, payment_status, payment_method, gateway_order_id, gateway_order_number, checkout_token_hash, customer_email, payment_started_at, created_at
+         from orders
+         where payment_status = 'pending' and gateway_order_id is not null
+           and coalesce(payment_started_at, created_at) < now() - interval '15 minutes'`,
+      );
+      for (const row of pending.rows) {
+        const order = { ...row, id: Number(row.id), total: Number(row.total) };
+        try {
+          const status = await getOrderStatus(order.gateway_order_id ? { orderId: order.gateway_order_id } : { orderNumber: order.gateway_order_number ?? '' });
+          const outcome = await applyGatewayStatus(order, status);
+          const started = new Date(row.payment_started_at ?? row.created_at).getTime();
+          if (outcome === 'pending' && Date.now() - started >= EXPIRE_AFTER_MS) {
+            await markOrderFailed(order.id);
+          }
+        } catch (error) {
+          console.error('Payment reconciliation failed for', order.order_number, error instanceof Error ? error.message : error);
+          const started = new Date(row.payment_started_at ?? row.created_at).getTime();
+          if (Date.now() - started >= EXPIRE_AFTER_MS) await markOrderFailed(order.id);
         }
-      } catch (error) {
-        console.error('Payment reconciliation failed for', order.order_number, error instanceof Error ? error.message : error);
-        const started = new Date(row.payment_started_at ?? row.created_at).getTime();
-        if (Date.now() - started >= EXPIRE_AFTER_MS) await markOrderFailed(order.id);
       }
+    } finally {
+      await client.query('select pg_advisory_unlock($1)', [RECONCILE_LOCK_KEY]);
     }
   } finally {
-    await query('select pg_advisory_unlock($1)', [RECONCILE_LOCK_KEY]);
+    client.release();
   }
 }
 
@@ -230,11 +254,13 @@ export function startPaymentReconciliation() {
   if (reconcileTimer) return;
   const config = loadPaymentConfig();
   if (!config.enabled) return;
-  reconcileTimer = setInterval(() => {
+  const run = () => {
     void reconcilePendingPayments().catch(error => {
       console.error('Payment reconciliation job failed', error instanceof Error ? error.message : error);
     });
-  }, 10 * 60 * 1000);
+  };
+  run();
+  reconcileTimer = setInterval(run, 10 * 60 * 1000);
   reconcileTimer.unref?.();
 }
 

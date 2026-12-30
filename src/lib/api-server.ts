@@ -412,7 +412,8 @@ export async function handleApi(request: Request) {
 
     if (path === '/api/admin/orders' && method === 'GET') {
       await requireAdmin(request);
-      const orders = await query('select id,order_number,customer_name,customer_phone,customer_email,customer_address,notes,status,payment_status,payment_method,total,created_at from orders order by created_at desc');
+      await ensurePaymentSchema();
+      const orders = await query('select id,order_number,customer_name,customer_phone,customer_email,customer_address,notes,status,payment_status,payment_method,gateway_order_id,total,created_at from orders order by created_at desc');
       const ids = orders.rows.map(row => Number(row.id));
       const items = ids.length
         ? await query('select id,order_id,product_id,product_name,quantity,unit_price,line_total from order_items where order_id = any($1::bigint[])', [ids])
@@ -428,6 +429,7 @@ export async function handleApi(request: Request) {
         status: order.status,
         payment_status: order.payment_status,
         payment_method: order.payment_method,
+        gateway_order_id: order.gateway_order_id ? String(order.gateway_order_id) : null,
         total: Number(order.total),
         created_at: new Date(order.created_at).toISOString(),
         items: items.rows.filter(item => Number(item.order_id) === Number(order.id)).map(item => ({

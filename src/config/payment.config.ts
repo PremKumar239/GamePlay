@@ -49,18 +49,32 @@ function required(name: string, missing: string[]) {
   return value;
 }
 
-function assertHttpsUrl(name: string, value: string) {
+function assertPaymentUrl(name: string, value: string, live: boolean) {
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
     throw new Error(`Payment config: ${name} must be a valid URL.`);
   }
+  if (live && parsed.protocol !== 'https:') {
+    throw new Error(`Payment config: ${name} must use https in live mode.`);
+  }
   const localHttp = parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
   if (parsed.protocol !== 'https:' && !(localHttp && process.env['NODE_ENV'] !== 'production')) {
     throw new Error(`Payment config: ${name} must use https.`);
   }
   return parsed.toString().replace(/\/$/, '');
+}
+
+export function isGatewaySuccess(errorCode: unknown) {
+  if (errorCode == null || errorCode === '') return true;
+  return String(errorCode).trim() === '0';
+}
+
+export function trustProxyEnabled() {
+  const raw = env('TRUST_PROXY').toLowerCase();
+  if (raw === 'false' || raw === '0') return false;
+  return true;
 }
 
 function joinUrl(base: string, path: string) {
@@ -112,9 +126,10 @@ export function loadPaymentConfig(force = false): PaymentConfig {
   const baseUrl = mode === 'live' ? env('MBL_BASE_URL_LIVE') : env('MBL_BASE_URL_SANDBOX');
   const username = mode === 'live' ? env('MBL_USERNAME_LIVE') : env('MBL_USERNAME_SANDBOX');
   const password = mode === 'live' ? env('MBL_PASSWORD_LIVE') : env('MBL_PASSWORD_SANDBOX');
-  const appBaseUrl = enabled ? assertHttpsUrl('APP_BASE_URL', env('APP_BASE_URL')) : env('APP_BASE_URL');
-  const frontendSuccessUrl = enabled ? assertHttpsUrl('FRONTEND_SUCCESS_URL', env('FRONTEND_SUCCESS_URL')) : env('FRONTEND_SUCCESS_URL');
-  const frontendFailureUrl = enabled ? assertHttpsUrl('FRONTEND_FAILURE_URL', env('FRONTEND_FAILURE_URL')) : env('FRONTEND_FAILURE_URL');
+  const live = mode === 'live';
+  const appBaseUrl = enabled ? assertPaymentUrl('APP_BASE_URL', env('APP_BASE_URL'), live) : env('APP_BASE_URL');
+  const frontendSuccessUrl = enabled ? assertPaymentUrl('FRONTEND_SUCCESS_URL', env('FRONTEND_SUCCESS_URL'), live) : env('FRONTEND_SUCCESS_URL');
+  const frontendFailureUrl = enabled ? assertPaymentUrl('FRONTEND_FAILURE_URL', env('FRONTEND_FAILURE_URL'), live) : env('FRONTEND_FAILURE_URL');
 
   let gatewayHost = '';
   if (baseUrl) {
@@ -139,6 +154,10 @@ export function loadPaymentConfig(force = false): PaymentConfig {
     failUrl: appBaseUrl ? `${appBaseUrl}/api/payment/fail` : '',
     gatewayHost,
   };
+  if (enabled && live) {
+    assertPaymentUrl('returnUrl', cached.returnUrl, true);
+    assertPaymentUrl('failUrl', cached.failUrl, true);
+  }
   return cached;
 }
 

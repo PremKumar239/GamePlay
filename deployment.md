@@ -48,6 +48,13 @@ Copy from `.env.example`. Never commit real secrets.
 | `PORT` | Local optional; **production uses `3300`** |
 | `GOOGLE_PLACES_API_KEY` | Server-only Places API (reviews ~30 min cache) |
 | `GOOGLE_PLACE_ID` | Optional; blank = auto-search for GAME PLAY Bahria |
+| `PAYMENT_ENABLED` | `true` to offer Pay Online (Card) |
+| `MBL_MODE` | `sandbox` or `live` — no code change |
+| `MBL_*_SANDBOX` / `MBL_*_LIVE` | Meezan base URL, username, password for that mode |
+| `MBL_CURRENCY_CODE` | PKR numeric code, default `586` |
+| `APP_BASE_URL` | Public site origin. **Live mode requires https** |
+| `FRONTEND_SUCCESS_URL` / `FRONTEND_FAILURE_URL` | `/order-success` and `/order-failed` on that origin |
+| `TRUST_PROXY` | Keep `true` behind Caddy so rate limits see the real client IP |
 
 If `DATABASE_URL` is unset, `src/lib/db.ts` falls back to a local default URL — prefer an explicit `.env`. On production, `GOOGLE_PLACES_API_KEY` may be unset; the UI then uses built-in fallback reviews.
 
@@ -137,6 +144,7 @@ Required (values live only on the server — never commit them):
 - `ADMIN_PASSWORD`
 - `ADMIN_SESSION_SECRET`
 - `PORT=3300`
+- `PAYMENT_ENABLED`, `MBL_MODE=live`, live Meezan credentials, `APP_BASE_URL`, success/failure URLs, `TRUST_PROXY=true`
 
 Optional: `GOOGLE_PLACES_API_KEY` / `GOOGLE_PLACE_ID` (unset → fallback reviews).
 
@@ -170,6 +178,7 @@ Config: **`/etc/caddy/Caddyfile`**. Game Play site block pattern:
 3. Grant **ownership** of all tables, sequences, the `public` schema, and the database to **`gp_user`**. This is required because `scripts/import-shopify-products.mjs` runs `ALTER TABLE products` and fails with “must be owner of table products” if the role only has limited grants.
 4. Run **`db/postgres/shopify_import.sql`** before Shopify import if `shopify_key` is not present yet.
 5. Optional: **`db/postgres/google_reviews.sql`**.
+6. Run **`db/postgres/meezan_payments.sql`** so orders have gateway fields and `needs_review`.
 
 ### Shopify catalogue import (production)
 
@@ -196,8 +205,12 @@ git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gamep
 
 ## Operational notes
 
-- Checkout creates **unpaid** enquiry orders, then shows Thank You. Staff confirm stock/price after the customer sends details on WhatsApp.
-- Card fields on `/cart` are not stored and must not be logged or messaged.
+- COD checkout creates **unpaid** orders, then shows Thank You.
+- Pay Online redirects to Meezan. The return route marks the order `paid` only when `orderStatus === 2` and amount/currency match. A mismatch becomes `needs_review` and does **not** reduce stock.
+- A reconciliation job starts with the Node process and then runs every 10 minutes for `pending` card orders older than 15 minutes. It uses a Postgres advisory lock held on one DB connection, so two pm2 instances cannot settle the same order twice.
+- `/api/payment/create` is rate-limited. `TRUST_PROXY=true` reads Caddy `X-Forwarded-For`.
+- After restart, logs should show `Payment mode: LIVE, gateway host: acquiring.meezanbank.com` (no secrets).
+- Card numbers are entered only on the Meezan page and must not be logged.
 - COD is only available under **Rs. 25,000**.
 - Admin cookie: `gp_admin`, HMAC-signed, ~12 hours; first admin seeds from env when the table is empty.
 - Storefront leaf routes use TanStack **route loaders** so SSR sends real DB data before paint. Client navigations show skeletons while loading, and error + retry on failure — never sample products/catalog.
@@ -215,3 +228,5 @@ git pull && npm i && NITRO_PRESET=node-server npm run build && pm2 restart gamep
 ## Database changes
 
 If a change requires SQL on production, document the **exact query** for a manual run on the VPS. Do not rely on undocumented migrations. Prefer additive, idempotent SQL where possible.
+
+Meezan payments: run **`db/postgres/meezan_payments.sql`** on the VPS database after pulling this code. The app also applies the same additive statements on startup.

@@ -1,4 +1,5 @@
 import {
+  isGatewaySuccess,
   isPaidOrderStatus,
   loadPaymentConfig,
   MEEZAN_REQUEST_TIMEOUT_MS,
@@ -53,9 +54,7 @@ export class MeezanPaymentError extends Error {
 }
 
 function gatewayErrorCode(value: unknown) {
-  if (value == null || value === '') return 0;
-  const code = Number(value);
-  return Number.isFinite(code) ? code : 1;
+  return isGatewaySuccess(value) ? 0 : 1;
 }
 
 function formBody(fields: Record<string, string>) {

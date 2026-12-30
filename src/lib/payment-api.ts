@@ -1,4 +1,4 @@
-import { loadPaymentConfig, logPaymentStartup } from '@/config/payment.config';
+import { loadPaymentConfig, logPaymentStartup, trustProxyEnabled } from '@/config/payment.config';
 import { MeezanPaymentError, registerOrder } from '@/services/meezanPayment.service';
 import {
   checkoutTokenMatches,
@@ -25,10 +25,14 @@ function redirect(url: string) {
 }
 
 function clientIp(request: Request) {
-  /** Caddy sets X-Forwarded-For; use the left-most address for rate limiting. */
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+  /** Caddy is the reverse proxy. Trust X-Forwarded-For only when TRUST_PROXY is enabled. */
+  if (trustProxyEnabled()) {
+    const forwarded = request.headers.get('x-forwarded-for');
+    if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
+    const realIp = request.headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp;
+  }
+  return 'unknown';
 }
 
 function rateLimited(ip: string) {
@@ -85,6 +89,7 @@ export async function handlePaymentApi(request: Request) {
       return json({ error: 'This order cannot be paid online.' }, 403);
     }
     if (order.payment_status === 'paid') return json({ error: 'This order is already paid.' }, 409);
+    if (order.payment_status === 'needs_review') return json({ error: 'This payment needs store review before another attempt.' }, 409);
     const attemptNumber = `${order.order_number}-${Date.now()}`;
     try {
       const registered = await registerOrder({

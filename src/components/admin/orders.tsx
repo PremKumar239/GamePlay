@@ -53,6 +53,8 @@ export function OrdersPage() {
                     <p><span>Email</span>{order.customer_email || 'Not provided'}</p>
                     <p><span>Address</span>{order.customer_address || 'Not provided'}</p>
                     <p><span>Payment method</span>{order.payment_method}</p>
+                    <p><span>Payment status</span>{order.payment_status}</p>
+                    <p><span>Gateway order ID</span>{order.gateway_order_id || 'Not started'}</p>
                   </div>
                   {order.notes && <p className="admin-muted">{order.notes}</p>}
                   <div className="admin-table-wrap">
